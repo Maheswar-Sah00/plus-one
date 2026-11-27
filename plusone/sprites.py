@@ -30,7 +30,8 @@ class FrontdeskError(Exception):
 
 def run_frontdesk(gw: Gateway, base: str, job: Job, workdir: str = "/home/sprite/plus-one") -> tuple[FrontdeskResult, list[dict]]:
     """Exec the Front desk once, with the Job on stdin; return the typed result and its gateway calls."""
-    q = urlencode([("cmd", "python3"), ("cmd", "-m"), ("cmd", "plusone.frontdesk"),
+    q = urlencode([("cmd", "sh"), ("cmd", "-c"),
+                   ("cmd", "set -a; . ./.env; set +a; exec python3 -m plusone.frontdesk"),
                    ("stdin", "true"), ("dir", workdir)])
     r = gw.call(base, "POST", f"/v1/sprites/{FRONTDESK}/exec?{q}", note="exec frontdesk",
                 content=job.model_dump_json().encode(), headers={"Content-Type": "application/octet-stream"})

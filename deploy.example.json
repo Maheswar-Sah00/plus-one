@@ -1,0 +1,33 @@
+{
+  "owner_email": "you@gmail.com",
+  "plusone_email": "plusone.you@gmail.com",
+  "telegram_chat_id": "",
+  "telegram_webhook_secret": "make-a-long-random-string",
+  "box_people_folder_id": "",
+  "tryout_calendar_id": "",
+  "frontdesk_checkpoint": "v1",
+  "model": "gpt-oss:120b",
+  "composio": {"gmail_account": "ca_xxx", "calendar_account": "ca_yyy"},
+  "rules": {
+    "name": "Your Name",
+    "tz": "Asia/Kolkata",
+    "workdays": [0, 1, 2, 3, 4],
+    "day_start": "10:00",
+    "day_end": "19:00",
+    "buffer_min": 15,
+    "max_per_day": 4,
+    "min_notice_hours": 12,
+    "auto_max_duration_min": 60
+  },
+  "connectors": {
+    "composio_frontdesk": {"provider": "composio", "id": "conn_..."},
+    "composio_desk": {"provider": "composio", "id": "conn_..."},
+    "jev": {"provider": "typesafe", "id": "conn_..."},
+    "ollama": {"provider": "ollama", "id": "conn_..."},
+    "box": {"provider": "box", "id": "conn_..."},
+    "pinecone": {"provider": "pinecone", "id": "conn_..."},
+    "telegram": {"provider": "custom", "id": "conn_..."},
+    "deepgram": {"provider": "deepgram", "id": "conn_..."},
+    "sprites_api": {"provider": "custom", "id": "conn_..."}
+  }
+}

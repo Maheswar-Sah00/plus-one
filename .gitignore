@@ -9,3 +9,4 @@ data/
 eval/out/
 eval/cache/
 .pytest_cache/
+deploy.json
