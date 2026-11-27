@@ -43,7 +43,7 @@ def _date(s) -> date | None:
 
 def handle(job: Job, gw: Gateway, conn: Connectors, now: datetime | None = None) -> FrontdeskResult:
     now = now or datetime.now(UTC)
-    rules = OwnerRules(**json.loads(job.rules_json)) if job.rules_json else OwnerRules.from_env()
+    rules = OwnerRules.from_dict(json.loads(job.rules_json)) if job.rules_json else OwnerRules.from_env()
     mail = Composio(gw, conn.composio, GMAIL_ACCOUNT)
     cal = Composio(gw, conn.composio, CALENDAR_ACCOUNT)
 
@@ -129,7 +129,11 @@ def handle(job: Job, gw: Gateway, conn: Connectors, now: datetime | None = None)
 def main() -> None:
     job = Job.model_validate_json(sys.stdin.read())
     gw = Gateway(role="frontdesk")
-    res = handle(job, gw, Connectors.from_env())
+    try:
+        res = handle(job, gw, Connectors.from_env())
+    finally:
+        # Method, provider, path, status and timing only: never bodies.
+        print("PLUSONE_CALLS " + json.dumps([r.to_dict() for r in gw.recent]))
     print("PLUSONE_RESULT " + res.model_dump_json())
 
 

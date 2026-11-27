@@ -35,19 +35,25 @@ class OwnerRules:
     calendar_id: str = "primary"
 
     @staticmethod
-    def from_env() -> "OwnerRules":
-        raw = os.environ.get("PLUSONE_RULES")
-        if not raw:
-            return OwnerRules()
-        d = json.loads(raw)
+    def from_dict(d: dict) -> "OwnerRules":
+        d = dict(d)
         for k in ("day_start", "day_end", "guest_day_start", "guest_day_end"):
-            if k in d:
-                h, m = (int(x) for x in d[k].split(":"))
+            if isinstance(d.get(k), str):
+                h, m = (int(x) for x in d[k].split(":")[:2])
                 d[k] = time(h, m)
         for k in ("workdays", "allowed_durations_min"):
             if k in d:
                 d[k] = tuple(d[k])
-        return OwnerRules(**d)
+        return OwnerRules(**{k: v for k, v in d.items() if k in OwnerRules.__dataclass_fields__})
+
+    def to_json(self) -> str:
+        return json.dumps({k: (v.strftime("%H:%M") if isinstance(v, time) else v)
+                           for k, v in self.__dict__.items()})
+
+    @staticmethod
+    def from_env() -> "OwnerRules":
+        raw = os.environ.get("PLUSONE_RULES")
+        return OwnerRules.from_dict(json.loads(raw)) if raw else OwnerRules()
 
 
 @dataclass(frozen=True)
