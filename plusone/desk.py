@@ -32,6 +32,7 @@ ADDR = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,24}")
 OWNER_EMAIL = os.environ.get("PLUSONE_OWNER_EMAIL", "").lower()
 PLUSONE_EMAIL = os.environ.get("PLUSONE_EMAIL", "").lower()
 TRYOUT_CALENDAR = os.environ.get("PLUSONE_TRYOUT_CALENDAR", "")
+PROOF_PATH = os.path.join(os.path.dirname(__file__), "..", "eval", "proof", "summary.json")
 
 
 def _find_message(obj) -> dict | None:
@@ -320,8 +321,14 @@ class Desk:
 
     # ------------------------------------------------------------------ board
     def state(self, frontdesk_state: str = "unknown") -> dict:
-        proof_path = os.path.join(os.path.dirname(__file__), "..", "eval", "out", "summary.json")
-        proof = json.load(open(proof_path)) if os.path.exists(proof_path) else None
+        # Only a live result pulled from the eval Sprite (scripts/setup.py pull-proof) is shown;
+        # an offline simulation never reaches the board.
+        proof = None
+        if os.path.exists(PROOF_PATH):
+            with open(PROOF_PATH, encoding="utf-8") as f:
+                proof = json.load(f)
+            if proof.get("simulated") or proof.get("mode") != "live":
+                proof = None
         restored = self.store.get("frontdesk_restored")
         return {
             "owner": {"first": self.first, "tz": self.rules.tz},

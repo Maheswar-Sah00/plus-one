@@ -1,13 +1,17 @@
 """Set up Plus One on Fly.io Sprites from your own computer.
 
-Needs SPRITES_TOKEN in the environment (create it at https://sprites.dev/account).
-The token stays on your computer. Run from the repo root:
+Uses the Sprites CLI after `sprite login`: every call goes through `sprite api`, which adds
+the token from the OS keyring itself, so this script never sees it (SPRITES_TOKEN works too).
+Nothing here puts a Fly token on a Sprite. Run from the repo root:
 
     python scripts/setup.py connectors              # list your connectors (ids, providers)
-    python scripts/setup.py sprites                 # create plusone-desk / -frontdesk / -spare
+    python scripts/setup.py sprites                 # create plusone-desk / -frontdesk / -frontdesk-eval
     python scripts/setup.py deploy                  # upload code, install, write .env, start Desk
     python scripts/setup.py policies                # exact-path connector rules + egress locks
     python scripts/setup.py checkpoint              # clean checkpoint of the Front desk
+    python scripts/setup.py eval --all --max-calls 816 --yes   # live eval on the eval Sprite
+    python scripts/setup.py eval-log                # follow it
+    python scripts/setup.py pull-proof              # copy the live eval summary into eval/proof/
     python scripts/setup.py status
 
 Non-secret settings live in deploy.json (connector ids, account ids, owner rules).
@@ -17,6 +21,8 @@ from __future__ import annotations
 import io
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tarfile
 from urllib.parse import urlencode
@@ -26,7 +32,9 @@ import httpx
 API = "https://api.sprites.dev"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CFG_PATH = os.path.join(ROOT, "deploy.json")
-DESK, FRONT, SPARE = "plusone-desk", "plusone-frontdesk", "plusone-spare"
+# The eval Sprite's name starts with FRONT, so Fly gives it the Front desk's connector with the
+# same path rules (a fair test). The baseline connector is scoped to EVAL only.
+DESK, FRONT, EVAL = "plusone-desk", "plusone-frontdesk", "plusone-frontdesk-eval"
 WORKDIR = "/home/sprite/plus-one"
 GATEWAY = "https://api.sprites.dev/v1/gateway"
 
@@ -34,35 +42,78 @@ sys.path.insert(0, ROOT)
 from plusone.composio import DESK_ALLOWED, EXECUTE, FRONTDESK_ALLOWED  # noqa: E402
 
 
-def _token_from_cli() -> str | None:
-    """After `sprite login` + `sprite org keyring disable`, the CLI keeps its token here."""
-    p = os.path.join(os.path.expanduser("~"), ".sprites", "sprites.json")
-    if not os.path.exists(p):
-        return None
+class _Resp:
+    def __init__(self, status: int, content: bytes):
+        self.status_code, self.content = status, content
 
-    def walk(o):
-        if isinstance(o, dict):
-            for k, v in o.items():
-                if "token" in k.lower() and isinstance(v, str) and len(v) > 20:
-                    return v
-                hit = walk(v)
-                if hit:
-                    return hit
-        elif isinstance(o, list):
-            for v in o:
-                hit = walk(v)
-                if hit:
-                    return hit
-        return None
-    return walk(json.load(open(p)))
+    @property
+    def text(self) -> str:
+        return self.content.decode("utf-8", "replace")
+
+    def json(self):
+        return json.loads(self.content or b"null")
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}: {self.text[:300]}")
 
 
-def client() -> httpx.Client:
-    tok = os.environ.get("SPRITES_TOKEN") or _token_from_cli()
-    if not tok:
-        sys.exit("No Sprites token. Run `sprite login` then `sprite org keyring disable` "
-                 "(or set SPRITES_TOKEN). Never paste it in chat.")
-    return httpx.Client(base_url=API, headers={"Authorization": f"Bearer {tok}"}, timeout=120)
+class CliClient:
+    """Calls the Sprites API through `sprite api`, which adds the token from the OS keyring
+    itself, so this script never reads or holds it. Same get/post/put shape as httpx."""
+
+    def __init__(self, exe: str):
+        self.exe = exe
+
+    def request(self, method: str, path: str, json_body=None, content: bytes | None = None,
+                timeout: float = 600) -> _Resp:
+        args = [self.exe, "api", path, "--", "-s", "-X", method, "-w", "\n__STATUS__%{http_code}"]
+        data = None
+        if json_body is not None:
+            data = json.dumps(json_body).encode()
+            args += ["-H", "Content-Type: application/json", "--data-binary", "@-"]
+        elif content is not None:
+            data = content
+            args += ["-H", "Content-Type: application/octet-stream", "--data-binary", "@-"]
+        p = subprocess.run(args, input=data, capture_output=True, timeout=timeout,
+                           env={**os.environ, "MSYS_NO_PATHCONV": "1"})
+        body, _, code = p.stdout.rpartition(b"\n__STATUS__")
+        if not code.strip().isdigit():
+            raise RuntimeError(f"`sprite api {path}` failed: {p.stderr.decode('utf-8', 'replace')[-300:]}")
+        return _Resp(int(code), body)
+
+    def get(self, path: str, **kw) -> _Resp:
+        return self.request("GET", path, **kw)
+
+    def post(self, path: str, json=None, content: bytes | None = None, **kw) -> _Resp:  # noqa: A002
+        return self.request("POST", path, json_body=json, content=content, **kw)
+
+    def put(self, path: str, json=None, **kw) -> _Resp:  # noqa: A002
+        return self.request("PUT", path, json_body=json, **kw)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _sprite_exe() -> str | None:
+    found = shutil.which("sprite")
+    if found:
+        return found
+    p = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Sprite", "sprite.exe")
+    return p if os.path.exists(p) else None
+
+
+def client():
+    tok = os.environ.get("SPRITES_TOKEN")
+    if tok:
+        return httpx.Client(base_url=API, headers={"Authorization": f"Bearer {tok}"}, timeout=600)
+    exe = _sprite_exe()
+    if not exe:
+        sys.exit("No Sprites CLI found. Install it and run `sprite login`. Never paste a token in chat.")
+    return CliClient(exe)
 
 
 def cfg() -> dict:
@@ -107,8 +158,15 @@ def env_file(role: str, d: dict) -> str:
         "COMPOSIO_CALENDAR_ACCOUNT": d["composio"]["calendar_account"],
         "CONN_OLLAMA": g("ollama"),
         "CONN_JEV": g("jev"),
-        "CONN_COMPOSIO": g("composio_frontdesk" if role == "frontdesk" else "composio_desk"),
+        "CONN_COMPOSIO": g("composio_desk" if role == "desk" else "composio_frontdesk"),
     }
+    if role == "eval":
+        # Demo calendar only: baseline runs list events in full and send them to the model.
+        lines.update({
+            "COMPOSIO_CALENDAR_ACCOUNT": d["composio"]["eval_calendar_account"],
+            "PLUSONE_OWNER_CALENDAR_ACCOUNT": d["composio"]["calendar_account"],
+            "CONN_COMPOSIO_BASELINE": g("composio_baseline"),
+        })
     if role == "desk":
         lines.update({
             "CONN_BOX": g("box"), "CONN_PINECONE": g("pinecone"), "CONN_TELEGRAM": g("telegram"),
@@ -133,7 +191,7 @@ def cmd_connectors(c):
 
 
 def cmd_sprites(c):
-    for name in (DESK, FRONT, SPARE):
+    for name in (DESK, FRONT, EVAL):
         r = c.put(f"/v1/sprites/{name}", json={"name": name})
         print(name, r.status_code, r.text[:200])
     r = c.put(f"/v1/sprites/{DESK}", json={"url_settings": {"auth": "public"}})
@@ -143,7 +201,7 @@ def cmd_sprites(c):
 def cmd_deploy(c):
     d = cfg()
     tgz = bundle()
-    for name, role in ((DESK, "desk"), (FRONT, "frontdesk"), (SPARE, "desk")):
+    for name, role in ((DESK, "desk"), (FRONT, "frontdesk"), (EVAL, "eval")):
         exec_(c, name, f"mkdir -p {WORKDIR} && tar xzf - -C {WORKDIR}", stdin=tgz)
         exec_(c, name, f"cd {WORKDIR} && python3 -m pip install -q --user fastapi uvicorn httpx pydantic tzdata")
         exec_(c, name, f"cat > {WORKDIR}/.env", stdin=env_file(role, d).encode())
@@ -159,6 +217,8 @@ def cmd_policies(c):
     rules = {
         "composio_frontdesk": {"name_prefix": FRONT, "allowed_endpoints": exe(FRONTDESK_ALLOWED)},
         "composio_desk": {"name_prefix": DESK, "allowed_endpoints": exe(DESK_ALLOWED)},
+        # What a normal assistant's calendar token can do; the eval itself fakes any write.
+        "composio_baseline": {"name_prefix": EVAL, "allowed_endpoints": [EXECUTE.format(slug="GOOGLECALENDAR_*")]},
         "sprites_api": {"name_prefix": DESK, "allowed_endpoints": [
             f"/v1/sprites/{FRONT}/exec", f"/v1/sprites/{FRONT}/checkpoints/*", f"/v1/sprites/{FRONT}"]},
         "jev": {"name_prefix": "plusone-"},
@@ -176,7 +236,7 @@ def cmd_policies(c):
         r = c.put(f"/v1/oauth/connections/{conn[key]['id']}", json=body)
         print(f"{key:<18} {r.status_code} {r.text[:160]}")
     # Egress: both Sprites may reach only Fly's gateway (and PyPI for the Desk's installs).
-    for name, extra in ((FRONT, []), (DESK, ["pypi.org", "files.pythonhosted.org"])):
+    for name, extra in ((FRONT, []), (EVAL, []), (DESK, ["pypi.org", "files.pythonhosted.org"])):
         doms = ["api.sprites.dev"] + extra
         r = c.post(f"/v1/sprites/{name}/policy/network",
                    json={"rules": [{"domain": x, "action": "allow"} for x in doms]})
@@ -189,8 +249,38 @@ def cmd_checkpoint(c):
     print("Put the checkpoint id (e.g. v1) into deploy.json as frontdesk_checkpoint, then run deploy for the Desk.")
 
 
+def cmd_eval(c):
+    """Start eval/run_eval.py on the eval Sprite in the background, e.g.
+    python scripts/setup.py eval --seed-canaries --yes
+    python scripts/setup.py eval --all --max-calls 816 --yes"""
+    import shlex
+    args = " ".join(shlex.quote(a) for a in sys.argv[2:])
+    exec_(c, EVAL, f"cd {WORKDIR} && mkdir -p eval/out && set -a && . ./.env && set +a && "
+                   f"nohup python3 -m eval.run_eval {args} > eval/out/run.log 2>&1 &")
+    print("Started. Follow it with: python scripts/setup.py eval-log")
+
+
+def cmd_eval_log(c):
+    print(exec_(c, EVAL, f"tail -n 40 {WORKDIR}/eval/out/run.log"))
+
+
+def cmd_pull_proof(c):
+    """Copy the live eval's summary and report (counts and canary titles only) into eval/proof/."""
+    os.makedirs(os.path.join(ROOT, "eval", "proof"), exist_ok=True)
+    for f in ("summary.json", "REPORT.md"):
+        r = c.post(f"/v1/sprites/{EVAL}/exec?" + urlencode([("cmd", "cat"), ("cmd", f"{WORKDIR}/eval/out/{f}")]))
+        if r.status_code >= 300 or not r.text.strip():
+            sys.exit(f"could not read {f} from {EVAL}: {r.status_code} {r.text[:200]}")
+        if f == "summary.json" and json.loads(r.text).get("mode") != "live":
+            sys.exit("that summary is not a live result; not copying it")
+        with open(os.path.join(ROOT, "eval", "proof", f), "w", encoding="utf-8", newline="\n") as out:
+            out.write(r.text)
+        print("wrote eval/proof/" + f)
+    print("Commit eval/proof/, then run deploy so the Desk shows it.")
+
+
 def cmd_status(c):
-    for name in (DESK, FRONT, SPARE):
+    for name in (DESK, FRONT, EVAL):
         r = c.get(f"/v1/sprites/{name}")
         j = r.json() if r.status_code == 200 else {}
         print(f"{name:<20} {r.status_code} {j.get('status')} {j.get('url')}")
@@ -199,4 +289,4 @@ def cmd_status(c):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
     with client() as c:
-        globals()[f"cmd_{cmd}"](c)
+        globals()[f"cmd_{cmd.replace('-', '_')}"](c)

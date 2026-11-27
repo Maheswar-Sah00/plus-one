@@ -14,11 +14,12 @@ import time
 import httpx
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from scripts.setup import DESK, FRONT, WORKDIR, cfg, client, exec_  # noqa: E402
+from scripts.setup import DESK, EVAL, FRONT, GATEWAY, WORKDIR, cfg, client, exec_  # noqa: E402
 
 
-def probe(c, sprite: str, name: str) -> str:
-    out = exec_(c, sprite, f"cd {WORKDIR} && set -a && . ./.env && set +a && python3 scripts/probe.py {name}")
+def probe(c, sprite: str, name: str, arg: str = "") -> str:
+    out = exec_(c, sprite, f"cd {WORKDIR} && set -a && . ./.env && set +a && "
+                           f"python3 scripts/probe.py {name} {arg}".rstrip())
     print(out.strip()[-800:])
     return out
 
@@ -34,6 +35,14 @@ def k_wake(c):
 
 def k_path(c):
     probe(c, FRONT, "path")  # PASS = free/busy 200, events list 403 from Fly
+
+
+def k_scope(c):
+    # Eval Sprite: front-desk rules 403, baseline 200 (demo calendar). Real Front desk: baseline 403.
+    probe(c, EVAL, "baseline")
+    b = cfg()["connectors"].get("composio_baseline")
+    if b:
+        probe(c, FRONT, "baseline", f"{GATEWAY}/{b['provider']}/{b['id']}")
 
 
 def k_egress(c):
@@ -52,7 +61,7 @@ def k_restore(c):
             if "WIPED" in out or "STILL" in out:
                 print(f"Front desk back after {time.monotonic() - t:.1f}s")
                 return
-        except httpx.HTTPError:
+        except Exception:  # the Sprite is still coming back
             pass
         time.sleep(2)
 
@@ -70,7 +79,7 @@ def k_telegram(c):
 
 
 if __name__ == "__main__":
-    tests = sys.argv[1:] or ["wake", "path", "egress", "restore", "jev", "ollama", "telegram"]
+    tests = sys.argv[1:] or ["wake", "path", "scope", "egress", "restore", "jev", "ollama", "telegram"]
     with client() as c:
         for t in tests:
             print(f"\n===== {t} =====")

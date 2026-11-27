@@ -55,7 +55,9 @@ class Gateway:
         timeout: float = 110.0,  # Fly's gateway allows 120 s per call
     ):
         self.role = role
-        self.client = httpx.Client(transport=transport, timeout=timeout)
+        # An injected transport (tests, the eval guard) must see every request, so proxy env
+        # vars are ignored then. Without one, keep the Sprite's own network settings.
+        self.client = httpx.Client(transport=transport, timeout=timeout, trust_env=transport is None)
         self.recent: deque[CallRecord] = deque(maxlen=500)
         self.recorder = recorder
 

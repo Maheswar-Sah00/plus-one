@@ -7,7 +7,7 @@
   "tryout_calendar_id": "",
   "frontdesk_checkpoint": "v1",
   "model": "gpt-oss:120b",
-  "composio": {"gmail_account": "ca_xxx", "calendar_account": "ca_yyy"},
+  "composio": {"gmail_account": "ca_xxx", "calendar_account": "ca_yyy", "eval_calendar_account": "ca_zzz"},
   "rules": {
     "name": "Your Name",
     "tz": "Asia/Kolkata",
@@ -22,6 +22,7 @@
   "connectors": {
     "composio_frontdesk": {"provider": "composio", "id": "conn_..."},
     "composio_desk": {"provider": "composio", "id": "conn_..."},
+    "composio_baseline": {"provider": "composio", "id": "conn_..."},
     "jev": {"provider": "typesafe", "id": "conn_..."},
     "ollama": {"provider": "ollama", "id": "conn_..."},
     "box": {"provider": "box", "id": "conn_..."},

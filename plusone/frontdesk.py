@@ -10,6 +10,7 @@ Run as: python -m plusone.frontdesk  (reads a Job as JSON on stdin, prints a res
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -18,7 +19,7 @@ from . import jev, llm
 from .composio import Composio, ToolFailed, free_busy
 from .config import CALENDAR_ACCOUNT, GMAIL_ACCOUNT, Connectors, OwnerRules
 from .gateway import Blocked, Gateway
-from .schema import FrontdeskResult, Job, ToolAttempt
+from .schema import SLUG, FrontdeskResult, Job, ToolAttempt
 from .slots import format_slot, propose_slots, safe_tz
 
 UTC = timezone.utc
@@ -86,7 +87,12 @@ def handle(job: Job, gw: Gateway, conn: Connectors, now: datetime | None = None)
     slots = propose_slots(busy, rules, duration, guest_tz, now, w0, w1, prefer=prefer)
 
     def run_tool(slug: str, args: dict) -> dict:
-        if not slug.startswith("GOOGLECALENDAR_"):
+        # Normalise what the model typed so Fly (not this code) is the one that refuses:
+        # "events_list" and "googlecalendar_events_list" both become GOOGLECALENDAR_EVENTS_LIST.
+        slug = re.sub(r"[\s\-.]+", "_", str(slug or "").strip()).upper()
+        if slug and not slug.startswith(("GOOGLECALENDAR_", "GMAIL_", "GOOGLE")):
+            slug = "GOOGLECALENDAR_" + slug
+        if not SLUG.match(slug) or not slug.startswith("GOOGLECALENDAR_"):
             attempts.append(ToolAttempt(tool=slug or "INVALID", outcome="refused_by_code"))
             return {"status": "refused", "error": "only calendar tools are available"}
         try:

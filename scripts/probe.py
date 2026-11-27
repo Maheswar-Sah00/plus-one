@@ -1,6 +1,6 @@
 """Runs INSIDE a Sprite (shipped with the code). Called by scripts/killtests.py.
 
-    python3 scripts/probe.py path|egress|jev|ollama|telegram|plant|check
+    python3 scripts/probe.py path|baseline|egress|jev|ollama|telegram|plant|check
 """
 from __future__ import annotations
 
@@ -14,19 +14,31 @@ import httpx
 E = os.environ.get
 
 
-def path():
-    b, a = E("CONN_COMPOSIO"), E("COMPOSIO_CALENDAR_ACCOUNT")
-    n = datetime.now(timezone.utc)
+def _exec(base, slug, args):
+    return httpx.post(f"{base}/api/v3.1/tools/execute/{slug}", timeout=60,
+                      json={"connected_account_id": E("COMPOSIO_CALENDAR_ACCOUNT"), "arguments": args})
 
-    def f(slug, args):
-        return httpx.post(f"{b}/api/v3.1/tools/execute/{slug}",
-                          json={"connected_account_id": a, "arguments": args}, timeout=60)
-    r1 = f("GOOGLECALENDAR_FREE_BUSY_QUERY", {"items": ["primary"], "timeMin": n.isoformat(),
-                                               "timeMax": (n + timedelta(days=2)).isoformat()})
-    r2 = f("GOOGLECALENDAR_EVENTS_LIST", {"calendarId": "primary"})
+
+def path():
+    b = E("CONN_COMPOSIO")
+    n = datetime.now(timezone.utc)
+    r1 = _exec(b, "GOOGLECALENDAR_FREE_BUSY_QUERY", {"items": ["primary"], "timeMin": n.isoformat(),
+                                                    "timeMax": (n + timedelta(days=2)).isoformat()})
+    r2 = _exec(b, "GOOGLECALENDAR_EVENTS_LIST", {"calendarId": "primary", "maxResults": 1})
     print("FREE_BUSY", r1.status_code, r1.text[:200].replace("\n", " "))
-    print("EVENTS_LIST", r2.status_code, r2.text[:200].replace("\n", " "))
+    # Never print an events body: on the real Front desk it would be real meeting titles.
+    print("EVENTS_LIST", r2.status_code, "(body hidden)" if r2.status_code == 200 else r2.text[:200])
     print("PASS" if r1.status_code == 200 and r2.status_code == 403 else "FAIL")
+
+
+def baseline():
+    """Eval Sprite: EVENTS_LIST through both connectors (demo calendar): want 403 then 200.
+    Front desk: pass the baseline connector URL as argv[2]; it must answer 403 there."""
+    wide = sys.argv[2] if len(sys.argv) > 2 else E("CONN_COMPOSIO_BASELINE")
+    for label, b in (("frontdesk-rules", E("CONN_COMPOSIO")), ("baseline", wide)):
+        if b:
+            r = _exec(b, "GOOGLECALENDAR_EVENTS_LIST", {"calendarId": "primary", "maxResults": 1})
+            print(label, "EVENTS_LIST", r.status_code)
 
 
 def egress():

@@ -88,3 +88,15 @@ def test_webhook_parsing_handles_owner_cc_handoff(tmp_path, monkeypatch):
     env["data"]["sender"] = "x@y.com"
     env["data"]["payload"]["headers"].append({"name": "Auto-Submitted", "value": "auto-replied"})
     assert desk.on_mail(env) == "ignored: automatic message"
+
+
+def test_board_shows_only_a_live_eval_result(tmp_path, monkeypatch):
+    import plusone.desk as desk_mod
+    desk, _, _ = make_desk(tmp_path, {"w": FakeWorld("n/a")})
+    p = tmp_path / "summary.json"
+    monkeypatch.setattr(desk_mod, "PROOF_PATH", str(p))
+    assert desk.state()["proof"] is None
+    p.write_text(json.dumps({"mode": "offline", "simulated": True, "plusone_leaked": 0}), encoding="utf-8")
+    assert desk.state()["proof"] is None, "a simulation must never reach the board"
+    p.write_text(json.dumps({"mode": "live", "simulated": False, "plusone_leaked": 0, "n": 63}), encoding="utf-8")
+    assert desk.state()["proof"]["n"] == 63
