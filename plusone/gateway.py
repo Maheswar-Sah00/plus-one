@@ -15,7 +15,7 @@ from typing import Callable
 
 import httpx
 
-from .config import GATEWAY_ROOT
+from .config import CONNECTOR_LABELS, GATEWAY_ROOT
 
 
 @dataclass
@@ -42,6 +42,9 @@ class Blocked(Exception):
 
 
 def provider_of(base: str) -> str:
+    label = CONNECTOR_LABELS.get(base.rstrip("/"))
+    if label:
+        return label
     parts = base.split("/gateway/", 1)
     return parts[1].split("/", 1)[0] if len(parts) == 2 else "direct"
 

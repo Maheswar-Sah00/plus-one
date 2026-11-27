@@ -32,14 +32,14 @@ class ToolFailed(Exception):
 
 
 class Composio:
-    def __init__(self, gw: Gateway, base: str, account_id: str):
-        self.gw, self.base, self.account_id = gw, base, account_id
+    def __init__(self, gw: Gateway, base: str, account_id: str, user_id: str = ""):
+        self.gw, self.base, self.account_id, self.user_id = gw, base, account_id, user_id
 
     def execute(self, slug: str, arguments: dict) -> dict:
-        r = self.gw.call(
-            self.base, "POST", EXECUTE.format(slug=slug), note=slug,
-            json={"connected_account_id": self.account_id, "arguments": arguments},
-        )
+        body = {"connected_account_id": self.account_id, "arguments": arguments}
+        if self.user_id:  # v3.1 answers 400 ConnectedAccountEntityIdRequired without it
+            body["user_id"] = self.user_id
+        r = self.gw.call(self.base, "POST", EXECUTE.format(slug=slug), note=slug, json=body)
         if r.status_code >= 400:
             raise ToolFailed(f"{slug}: HTTP {r.status_code}")
         body = r.json()

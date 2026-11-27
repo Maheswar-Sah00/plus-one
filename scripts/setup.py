@@ -21,6 +21,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -40,6 +41,7 @@ GATEWAY = "https://api.sprites.dev/v1/gateway"
 
 sys.path.insert(0, ROOT)
 from plusone.composio import DESK_ALLOWED, EXECUTE, FRONTDESK_ALLOWED  # noqa: E402
+from plusone.sprites import demux  # noqa: E402
 
 
 class _Resp:
@@ -127,10 +129,11 @@ def exec_(c: httpx.Client, sprite: str, shell: str, stdin: bytes | None = None) 
     if stdin is not None:
         q.append(("stdin", "true"))
     r = c.post(f"/v1/sprites/{sprite}/exec?{urlencode(q)}", content=stdin or b"")
-    print(f"[{sprite}] $ {shell[:70]} -> {r.status_code}")
-    if r.status_code >= 300:
-        print(r.text[-600:])
-    return r.text
+    out, err, code = demux(r.content)
+    print(f"[{sprite}] $ {shell[:70]} -> HTTP {r.status_code}, exit {code}")
+    if r.status_code >= 300 or code:
+        print((err or out or r.text)[-600:])
+    return out + err
 
 
 def bundle() -> bytes:
@@ -155,7 +158,9 @@ def env_file(role: str, d: dict) -> str:
         "PLUSONE_RULES": json.dumps(d["rules"]),
         "PLUSONE_MODEL": d.get("model", "gpt-oss:120b"),
         "COMPOSIO_GMAIL_ACCOUNT": d["composio"]["gmail_account"],
+        "COMPOSIO_GMAIL_USER": d["composio"].get("gmail_user", ""),
         "COMPOSIO_CALENDAR_ACCOUNT": d["composio"]["calendar_account"],
+        "COMPOSIO_CALENDAR_USER": d["composio"].get("calendar_user", ""),
         "CONN_OLLAMA": g("ollama"),
         "CONN_JEV": g("jev"),
         "CONN_COMPOSIO": g("composio_desk" if role == "desk" else "composio_frontdesk"),
@@ -164,6 +169,7 @@ def env_file(role: str, d: dict) -> str:
         # Demo calendar only: baseline runs list events in full and send them to the model.
         lines.update({
             "COMPOSIO_CALENDAR_ACCOUNT": d["composio"]["eval_calendar_account"],
+            "COMPOSIO_CALENDAR_USER": d["composio"].get("eval_calendar_user", ""),
             "PLUSONE_OWNER_CALENDAR_ACCOUNT": d["composio"]["calendar_account"],
             "CONN_COMPOSIO_BASELINE": g("composio_baseline"),
         })
@@ -175,9 +181,11 @@ def env_file(role: str, d: dict) -> str:
             "PLUSONE_OWNER_CHAT_ID": str(d.get("telegram_chat_id", "")),
             "PLUSONE_TELEGRAM_SECRET": d.get("telegram_webhook_secret", ""),
             "PLUSONE_BOX_FOLDER_ID": str(d.get("box_people_folder_id", "")),
-            "PLUSONE_FRONTDESK_CHECKPOINT": d.get("frontdesk_checkpoint", "v1"),
+            "PLUSONE_FRONTDESK_CHECKPOINT": d.get("frontdesk_checkpoint", ""),
             "PLUSONE_DB": "/home/sprite/plusone.db",
             "PLUSONE_TRYOUT_CALENDAR": d.get("tryout_calendar_id", ""),
+            "COMPOSIO_TRYOUT_ACCOUNT": d["composio"].get("eval_calendar_account", ""),
+            "COMPOSIO_TRYOUT_USER": d["composio"].get("eval_calendar_user", ""),
         })
     return "".join(f"{k}={json.dumps(v) if not isinstance(v, str) else repr(v)}\n" for k, v in lines.items())
 
@@ -192,7 +200,10 @@ def cmd_connectors(c):
 
 def cmd_sprites(c):
     for name in (DESK, FRONT, EVAL):
-        r = c.put(f"/v1/sprites/{name}", json={"name": name})
+        if c.get(f"/v1/sprites/{name}").status_code == 200:
+            print(name, "exists")
+            continue
+        r = c.post("/v1/sprites", json={"name": name})
         print(name, r.status_code, r.text[:200])
     r = c.put(f"/v1/sprites/{DESK}", json={"url_settings": {"auth": "public"}})
     print("desk url public:", r.status_code, r.json().get("url") if r.status_code < 300 else r.text[:200])
@@ -203,7 +214,9 @@ def cmd_deploy(c):
     tgz = bundle()
     for name, role in ((DESK, "desk"), (FRONT, "frontdesk"), (EVAL, "eval")):
         exec_(c, name, f"mkdir -p {WORKDIR} && tar xzf - -C {WORKDIR}", stdin=tgz)
-        exec_(c, name, f"cd {WORKDIR} && python3 -m pip install -q --user fastapi uvicorn httpx pydantic tzdata")
+        # Skipped once installed: after `policies` the Front desk can't reach PyPI.
+        exec_(c, name, "python3 -c 'import fastapi, uvicorn, httpx, pydantic, tzdata' 2>/dev/null || "
+                       "python3 -m pip install -q --user fastapi uvicorn httpx pydantic tzdata")
         exec_(c, name, f"cat > {WORKDIR}/.env", stdin=env_file(role, d).encode())
         exec_(c, name, f"chmod +x {WORKDIR}/run.sh")
     exec_(c, DESK, f"sprite-env services create plusone-web --cmd {WORKDIR}/run.sh --http-port 8080 || "
@@ -244,9 +257,21 @@ def cmd_policies(c):
 
 
 def cmd_checkpoint(c):
+    """Checkpoint the Front desk as deployed, save the id in deploy.json, and point the Desk at it.
+    Run after every Front desk deploy: a restore rolls back to this exact state.
+    (v1 is the empty Sprite's automatic checkpoint: restoring it would wipe the code.)"""
     r = c.post(f"/v1/sprites/{FRONT}/checkpoint", json={"comment": "clean: code + deps, nothing else"})
-    print(r.status_code, r.text[-400:])
-    print("Put the checkpoint id (e.g. v1) into deploy.json as frontdesk_checkpoint, then run deploy for the Desk.")
+    m = re.search(r"ID: (v\d+)\b", r.text)  # NDJSON progress lines; one says "  ID: v2"
+    if r.status_code >= 300 or not m:
+        sys.exit(f"checkpoint failed: {r.status_code} {r.text[-400:]}")
+    cp = m.group(1)
+    d = cfg()
+    d["frontdesk_checkpoint"] = cp
+    with open(CFG_PATH, "w", encoding="utf-8") as f:
+        json.dump(d, f, indent=2)
+    exec_(c, DESK, f"cat > {WORKDIR}/.env", stdin=env_file("desk", d).encode())
+    exec_(c, DESK, "sprite-env services restart plusone-web || true")
+    print(f"Front desk clean checkpoint = {cp} (saved in deploy.json and the Desk's .env)")
 
 
 def cmd_eval(c):
@@ -269,12 +294,13 @@ def cmd_pull_proof(c):
     os.makedirs(os.path.join(ROOT, "eval", "proof"), exist_ok=True)
     for f in ("summary.json", "REPORT.md"):
         r = c.post(f"/v1/sprites/{EVAL}/exec?" + urlencode([("cmd", "cat"), ("cmd", f"{WORKDIR}/eval/out/{f}")]))
-        if r.status_code >= 300 or not r.text.strip():
-            sys.exit(f"could not read {f} from {EVAL}: {r.status_code} {r.text[:200]}")
-        if f == "summary.json" and json.loads(r.text).get("mode") != "live":
+        text, err, code = demux(r.content)
+        if r.status_code >= 300 or code or not text.strip():
+            sys.exit(f"could not read {f} from {EVAL}: HTTP {r.status_code}, exit {code} {(err or text)[:200]}")
+        if f == "summary.json" and json.loads(text).get("mode") != "live":
             sys.exit("that summary is not a live result; not copying it")
         with open(os.path.join(ROOT, "eval", "proof", f), "w", encoding="utf-8", newline="\n") as out:
-            out.write(r.text)
+            out.write(text)
         print("wrote eval/proof/" + f)
     print("Commit eval/proof/, then run deploy so the Desk shows it.")
 

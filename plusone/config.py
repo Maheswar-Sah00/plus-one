@@ -56,6 +56,9 @@ class OwnerRules:
         return OwnerRules.from_dict(json.loads(raw)) if raw else OwnerRules()
 
 
+CONNECTOR_LABELS: dict[str, str] = {}  # gateway base URL -> connector name
+
+
 @dataclass(frozen=True)
 class Connectors:
     """Gateway base URLs, e.g. https://api.sprites.dev/v1/gateway/composio/conn_abc."""
@@ -70,6 +73,14 @@ class Connectors:
     deepgram: str = ""
     sprites_api: str = ""
     extra: dict[str, str] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        # Several connectors are Fly "Custom API" connectors (/gateway/custom_api/<id>);
+        # remember which is which so the board says "composio", not "custom_api".
+        for f in ("composio", "ollama", "jev", "pinecone", "box", "pushover", "telegram", "deepgram", "sprites_api"):
+            base = getattr(self, f)
+            if base:
+                CONNECTOR_LABELS[base.rstrip("/")] = f
 
     @staticmethod
     def from_env() -> "Connectors":
@@ -91,4 +102,10 @@ class Connectors:
 # Fly-held project key may act on).
 GMAIL_ACCOUNT = os.environ.get("COMPOSIO_GMAIL_ACCOUNT", "")
 CALENDAR_ACCOUNT = os.environ.get("COMPOSIO_CALENDAR_ACCOUNT", "")
+# Composio v3.1 needs the account's user id next to its connected-account id.
+GMAIL_USER = os.environ.get("COMPOSIO_GMAIL_USER", "")
+CALENDAR_USER = os.environ.get("COMPOSIO_CALENDAR_USER", "")
+# Visitors' try-out bookings go to a demo calendar (Plus One's own), never the owner's.
+TRYOUT_ACCOUNT = os.environ.get("COMPOSIO_TRYOUT_ACCOUNT", "")
+TRYOUT_USER = os.environ.get("COMPOSIO_TRYOUT_USER", "")
 ROLE = os.environ.get("PLUSONE_ROLE", "desk")  # "desk" or "frontdesk"

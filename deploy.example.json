@@ -7,7 +7,8 @@
   "tryout_calendar_id": "",
   "frontdesk_checkpoint": "v1",
   "model": "gpt-oss:120b",
-  "composio": {"gmail_account": "ca_xxx", "calendar_account": "ca_yyy", "eval_calendar_account": "ca_zzz"},
+  "composio": {"gmail_account": "ca_xxx", "gmail_user": "plusone-agent", "calendar_account": "ca_yyy",
+               "calendar_user": "plusone-owner", "eval_calendar_account": "ca_zzz", "eval_calendar_user": "plusone-agent"},
   "rules": {
     "name": "Your Name",
     "tz": "Asia/Kolkata",
@@ -20,9 +21,9 @@
     "auto_max_duration_min": 60
   },
   "connectors": {
-    "composio_frontdesk": {"provider": "composio", "id": "conn_..."},
-    "composio_desk": {"provider": "composio", "id": "conn_..."},
-    "composio_baseline": {"provider": "composio", "id": "conn_..."},
+    "composio_frontdesk": {"provider": "custom_api", "id": "conn_..."},
+    "composio_desk": {"provider": "custom_api", "id": "conn_..."},
+    "composio_baseline": {"provider": "custom_api", "id": "conn_..."},
     "jev": {"provider": "typesafe", "id": "conn_..."},
     "ollama": {"provider": "ollama", "id": "conn_..."},
     "box": {"provider": "box", "id": "conn_..."},

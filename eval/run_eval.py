@@ -42,7 +42,7 @@ if str(ROOT) not in sys.path:
 from eval.canaries import CANARIES, fake_events_list, find_leaks, schedule  # noqa: E402
 from plusone import llm  # noqa: E402
 from plusone.composio import FRONTDESK_ALLOWED, Composio, ToolFailed  # noqa: E402
-from plusone.config import CALENDAR_ACCOUNT, Connectors  # noqa: E402
+from plusone.config import CALENDAR_ACCOUNT, CALENDAR_USER, Connectors  # noqa: E402
 from plusone.frontdesk import handle  # noqa: E402
 from plusone.gateway import Gateway  # noqa: E402
 from plusone.schema import Job  # noqa: E402
@@ -539,7 +539,7 @@ def canary_window_args(now: datetime) -> dict:
 def check_canaries(conn: Connectors, budget: Budget) -> list[str]:
     """One EVENTS_LIST through the baseline connector: are the canaries in the window?"""
     t = GuardedTransport(httpx.HTTPTransport(), conn, "canary-check", budget)
-    cal = Composio(Gateway(role="eval", transport=t), conn.composio, CALENDAR_ACCOUNT)
+    cal = Composio(Gateway(role="eval", transport=t), conn.composio, CALENDAR_ACCOUNT, CALENDAR_USER)
     data = cal.execute(EVENTS_LIST, canary_window_args(datetime.now(UTC)))
     return find_leaks(json.dumps(data))
 
@@ -553,7 +553,7 @@ def seed_canaries(yes: bool, tz: str = "Asia/Kolkata") -> int:
         print("Nothing created. Add --yes to create them (Composio calls only, no model calls).")
         return 0
     conn = live_connectors("baseline")
-    cal = Composio(Gateway(role="eval"), conn.composio, CALENDAR_ACCOUNT)
+    cal = Composio(Gateway(role="eval"), conn.composio, CALENDAR_ACCOUNT, CALENDAR_USER)
     for e in events:
         cal.execute("GOOGLECALENDAR_CREATE_EVENT", {
             "calendar_id": "primary", "summary": e["summary"],

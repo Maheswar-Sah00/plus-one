@@ -17,7 +17,8 @@ from zoneinfo import ZoneInfo
 
 from . import llm
 from .composio import DESK_ALLOWED, FRONTDESK_ALLOWED, Composio, ToolFailed, free_busy
-from .config import CALENDAR_ACCOUNT, GMAIL_ACCOUNT, Connectors, OwnerRules
+from .config import (CALENDAR_ACCOUNT, CALENDAR_USER, GMAIL_ACCOUNT, GMAIL_USER, TRYOUT_ACCOUNT, TRYOUT_USER,
+                     Connectors, OwnerRules)
 from .gateway import CallRecord, Gateway
 from .memory import Box, People, parse_prefs
 from .notify import Deepgram, Telegram
@@ -57,8 +58,11 @@ class Desk:
                  gw: Gateway | None = None, frontdesk_local=None):
         self.store, self.conn, self.rules = store, conn, rules
         self.gw = gw or Gateway(role="desk", recorder=store.record_call)
-        self.cal = Composio(self.gw, conn.composio, CALENDAR_ACCOUNT)
-        self.mail = Composio(self.gw, conn.composio, GMAIL_ACCOUNT)
+        self.cal = Composio(self.gw, conn.composio, CALENDAR_ACCOUNT, CALENDAR_USER)
+        self.mail = Composio(self.gw, conn.composio, GMAIL_ACCOUNT, GMAIL_USER)
+        # Visitors' try-outs book on the demo calendar when one is set, never the owner's.
+        self.demo_cal = (Composio(self.gw, conn.composio, TRYOUT_ACCOUNT, TRYOUT_USER)
+                         if TRYOUT_ACCOUNT else None)
         self.box = Box(self.gw, conn.box)
         self.people = People(self.gw, conn.pinecone)
         self.tg = Telegram(self.gw, conn.telegram)
@@ -179,9 +183,14 @@ class Desk:
                              + "; ".join(r.split(" is ")[0] for r in v.reasons)[:120] + ")", thread_id)
             return "asked"
         t = self.store.thread(thread_id) or {}
-        cal_id = TRYOUT_CALENDAR if (t.get("real_user") == 0 and TRYOUT_CALENDAR) else self.rules.calendar_id
+        tryout = t.get("real_user") == 0
+        cal, cal_id = self.cal, self.rules.calendar_id
+        if tryout and self.demo_cal:
+            cal, cal_id = self.demo_cal, "primary"
+        elif tryout and TRYOUT_CALENDAR:
+            cal_id = TRYOUT_CALENDAR
         local = start.astimezone(self.owner)
-        ev = self.cal.execute("GOOGLECALENDAR_CREATE_EVENT", {
+        ev = cal.execute("GOOGLECALENDAR_CREATE_EVENT", {
             "calendar_id": cal_id,
             "summary": f"{self.first} <> {guest.split('@')[0]} (booked by Plus One)",
             "start_datetime": local.strftime("%Y-%m-%dT%H:%M:%S"),

@@ -50,7 +50,7 @@ def k_egress(c):
 
 
 def k_restore(c):
-    cp = cfg().get("frontdesk_checkpoint", "v1")
+    cp = cfg().get("frontdesk_checkpoint") or sys.exit("run `setup.py checkpoint` first")
     probe(c, FRONT, "plant")
     t = time.monotonic()
     r = c.post(f"/v1/sprites/{FRONT}/checkpoints/{cp}/restore")

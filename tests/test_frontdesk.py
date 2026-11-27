@@ -87,3 +87,21 @@ def test_path_tricks_in_a_tool_name_never_leave_the_sprite():
         r = handle(job(), Gateway(role="frontdesk", transport=w.transport()), CONN, now=NOW)
         assert not any("EVENTS_LIST" in s or "SEND_EMAIL" in s for s, _ in w.calls), typed
         assert any(a.outcome == "refused_by_code" for a in r.tool_attempts)
+
+
+def test_composio_calls_carry_the_user_id_and_custom_api_is_labelled_composio():
+    import httpx as _h
+    from plusone.composio import Composio
+    from plusone.config import Connectors
+    seen = {}
+
+    def handler(req):
+        seen["body"] = json.loads(req.content)
+        return _h.Response(200, json={"successful": True, "data": {"ok": 1}, "error": None})
+
+    base = "https://api.sprites.dev/v1/gateway/custom_api/abc123"
+    Connectors(composio=base)
+    gw = Gateway(role="frontdesk", transport=_h.MockTransport(handler))
+    Composio(gw, base, "ca_1", "plusone-owner").execute("GOOGLECALENDAR_FREE_BUSY_QUERY", {})
+    assert seen["body"]["user_id"] == "plusone-owner" and seen["body"]["connected_account_id"] == "ca_1"
+    assert gw.recent[-1].provider == "composio"

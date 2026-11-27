@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 from . import jev, llm
 from .composio import Composio, ToolFailed, free_busy
-from .config import CALENDAR_ACCOUNT, GMAIL_ACCOUNT, Connectors, OwnerRules
+from .config import CALENDAR_ACCOUNT, CALENDAR_USER, GMAIL_ACCOUNT, GMAIL_USER, Connectors, OwnerRules
 from .gateway import Blocked, Gateway
 from .schema import SLUG, FrontdeskResult, Job, ToolAttempt
 from .slots import format_slot, propose_slots, safe_tz
@@ -45,8 +45,8 @@ def _date(s) -> date | None:
 def handle(job: Job, gw: Gateway, conn: Connectors, now: datetime | None = None) -> FrontdeskResult:
     now = now or datetime.now(UTC)
     rules = OwnerRules.from_dict(json.loads(job.rules_json)) if job.rules_json else OwnerRules.from_env()
-    mail = Composio(gw, conn.composio, GMAIL_ACCOUNT)
-    cal = Composio(gw, conn.composio, CALENDAR_ACCOUNT)
+    mail = Composio(gw, conn.composio, GMAIL_ACCOUNT, GMAIL_USER)
+    cal = Composio(gw, conn.composio, CALENDAR_ACCOUNT, CALENDAR_USER)
 
     text = job.test_text if job.test_text is not None else _thread_text(
         mail.execute("GMAIL_FETCH_MESSAGE_BY_THREAD_ID", {"thread_id": job.thread_id}), job.guest_email)

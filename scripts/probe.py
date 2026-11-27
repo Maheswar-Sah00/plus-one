@@ -16,7 +16,8 @@ E = os.environ.get
 
 def _exec(base, slug, args):
     return httpx.post(f"{base}/api/v3.1/tools/execute/{slug}", timeout=60,
-                      json={"connected_account_id": E("COMPOSIO_CALENDAR_ACCOUNT"), "arguments": args})
+                      json={"connected_account_id": E("COMPOSIO_CALENDAR_ACCOUNT"),
+                            "user_id": E("COMPOSIO_CALENDAR_USER", ""), "arguments": args})
 
 
 def path():
