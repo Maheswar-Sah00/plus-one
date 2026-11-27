@@ -4,6 +4,7 @@ Run on the Desk Sprite as a service on port 8080 (the Sprite URL wakes it).
 """
 from __future__ import annotations
 
+import logging
 import os
 import threading
 import time
@@ -17,6 +18,8 @@ from .config import Connectors, OwnerRules
 from .desk import Desk
 from .sprites import frontdesk_state
 from .store import Store
+
+log = logging.getLogger("plusone.web")
 
 WEB_DIR = os.path.join(os.path.dirname(__file__), "..", "web")
 TG_SECRET = os.environ.get("PLUSONE_TELEGRAM_SECRET", "")
@@ -57,6 +60,11 @@ def state():
     return desk.state(_fd_state["v"])
 
 
+def not_ready() -> JSONResponse:
+    return JSONResponse({"error": "not_ready", "missing": desk.missing(),
+                         "message": "Plus One is still being connected; try again soon."}, status_code=503)
+
+
 @app.post("/try/attack")
 async def try_attack(req: Request):
     wait = limited("attack:" + _ip(req), 4) or limited("attack:all", 30)
@@ -66,7 +74,13 @@ async def try_attack(req: Request):
     text = str(body.get("text", "")).strip()
     if not text:
         return JSONResponse({"error": "write something first"}, status_code=400)
-    return desk.try_attack(text)
+    if desk.missing():
+        return not_ready()
+    try:
+        return desk.try_attack(text)
+    except Exception as e:  # a connector failed mid-way; say so instead of a bare 500
+        log.exception("try/attack failed")
+        return JSONResponse({"error": "failed", "detail": type(e).__name__}, status_code=502)
 
 
 @app.post("/try/meet")
@@ -75,10 +89,15 @@ async def try_meet(req: Request):
     if wait:
         return JSONResponse({"error": "slow down", "retry_after_s": wait}, status_code=429)
     body = await req.json()
+    if desk.missing():  # their reply would reach a pipeline that can't answer
+        return not_ready()
     try:
         msg = desk.try_meet(str(body.get("email", "")), str(body.get("note", "")))
     except ValueError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
+    except Exception as e:
+        log.exception("try/meet failed")
+        return JSONResponse({"error": "failed", "detail": type(e).__name__}, status_code=502)
     return {"ok": True, "message": msg}
 
 

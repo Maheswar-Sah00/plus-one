@@ -221,6 +221,9 @@ def cmd_deploy(c):
         exec_(c, name, f"chmod +x {WORKDIR}/run.sh")
     exec_(c, DESK, f"sprite-env services create plusone-web --cmd {WORKDIR}/run.sh --http-port 8080 || "
                    f"sprite-env services restart plusone-web")
+    # The Desk restores the Front desk after every email, so the clean checkpoint must be
+    # this deploy; otherwise the next restore would roll the code back.
+    cmd_checkpoint(c)
 
 
 def cmd_policies(c):

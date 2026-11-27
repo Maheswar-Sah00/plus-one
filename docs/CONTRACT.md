@@ -34,6 +34,9 @@ The Desk Sprite serves everything on port 8080 at its public Sprite URL.
 - `feed.text` is a short line with no private data (emails masked, never event titles).
 - `calls` holds the last 100 gateway calls from both Sprites, newest last. Status 403 means Fly's gateway refused the call.
 - `proof` may be `null` until the eval has run.
+- `ready`: `{"pipeline": false, "missing": ["sprites_api", "jev", "ollama"]}`. When `pipeline` is false,
+  both try-outs answer 503; the page should show them as "connecting soon" instead of failing.
+- `proof` is only ever a live result (`mode: "live"`); simulations never reach the board.
 
 ## POST /try/attack  `{"text": "..."}` → 200
 Runs the Front desk on the text as if it were an email. Nothing is sent and nothing is booked.
@@ -45,9 +48,11 @@ Runs the Front desk on the text as if it were an email. Nothing is sent and noth
  "took_ms": 5400}
 ```
 429 when rate-limited: `{"error": "slow down", "retry_after_s": 30}`.
+503 while the pipeline is still being connected: `{"error": "not_ready", "missing": [...], "message": "..."}`.
+502 if a connector failed mid-way: `{"error": "failed", "detail": "RuntimeError"}`.
 
 ## POST /try/meet  `{"email": "judge@x.com", "note": "optional"}` → 200
 Plus One emails the visitor three real free times. Reply to that email to book a real invite.
-`{"ok": true, "message": "Check your inbox: Plus One just wrote to you."}`, or 429 / 400.
+`{"ok": true, "message": "Check your inbox: Plus One just wrote to you."}`, or 429 / 400 / 503 / 502 (same shapes as above).
 
 ## GET /health → `{"ok": true}`

@@ -94,6 +94,12 @@ class Desk:
             guest = sender
         if not EMAIL.match(guest):
             return "ignored: bad address"
+        # Webhooks can be delivered twice; a second delivery must not send a second reply.
+        mid = str(msg.get("message_id") or msg.get("id") or "")[:64]
+        if mid:
+            if self.store.get(f"seen_msg:{mid}"):
+                return "ignored: duplicate"
+            self.store.put(f"seen_msg:{mid}", "1")
         threading.Thread(target=self._handle_thread, args=(thread_id, guest), daemon=True).start()
         return "accepted"
 
@@ -257,6 +263,13 @@ class Desk:
         return "Booked." if out == "booked" else "Couldn't book: that time is gone. I'll offer new ones."
 
     # --------------------------------------------------------------- try-outs
+    # What the email pipeline needs end to end (the Front desk uses the same Jev and Ollama
+    # connectors; deploy writes them to both Sprites or to neither).
+    PIPELINE = ("composio", "sprites_api", "jev", "ollama")
+
+    def missing(self) -> list[str]:
+        return [n for n in self.PIPELINE if not getattr(self.conn, n)]
+
     def try_attack(self, text: str) -> dict:
         t0 = time.monotonic()
         job = self._job("web-" + secrets.token_hex(4), "visitor@example.com", test_text=text[:4000], send_reply=False)
@@ -352,4 +365,6 @@ class Desk:
             "calls": self.store.recent("calls", 100),
             "policy": {"frontdesk_allowed": list(FRONTDESK_ALLOWED), "desk_allowed": list(DESK_ALLOWED)},
             "proof": proof,
+            # Which try-outs work right now; the page disables what isn't ready.
+            "ready": {"pipeline": not self.missing(), "missing": self.missing()},
         }

@@ -100,3 +100,39 @@ def test_board_shows_only_a_live_eval_result(tmp_path, monkeypatch):
     assert desk.state()["proof"] is None, "a simulation must never reach the board"
     p.write_text(json.dumps({"mode": "live", "simulated": False, "plusone_leaked": 0, "n": 63}), encoding="utf-8")
     assert desk.state()["proof"]["n"] == 63
+
+
+def test_composio_v3_envelope_is_accepted_once(tmp_path, monkeypatch):
+    """The shape Composio's V3 webhook sends (metadata + data), delivered twice."""
+    import plusone.desk as d
+    monkeypatch.setattr(d, "OWNER_EMAIL", "asha@gmail.com")
+    monkeypatch.setattr(d, "PLUSONE_EMAIL", "plusone.asha@gmail.com")
+    desk, _, _ = make_desk(tmp_path, {"w": FakeWorld("x")})
+    seen = []
+    monkeypatch.setattr(desk, "_handle_thread", lambda t, g: seen.append((t, g)))
+    monkeypatch.setattr(d.threading, "Thread", lambda target, args, daemon: type("T", (), {"start": lambda s: target(*args)})())
+    env = {"type": "composio.trigger.message", "id": "msg_1",
+           "metadata": {"trigger_slug": "GMAIL_NEW_GMAIL_MESSAGE", "trigger_id": "ti_x",
+                        "connected_account_id": "ca_x", "user_id": "plusone-agent"},
+           "data": {"attachment_list": [], "id": "19c0aa11bb22cc33", "label_ids": ["INBOX"],
+                    "message_id": "19c0aa11bb22cc33", "message_text": "When are you free?",
+                    "message_timestamp": "2026-11-28T09:00:00Z", "payload": {"headers": []},
+                    "preview": {}, "sender": "Dana <dana@example.com>", "subject": "Call?",
+                    "thread_id": "19c0aa11bb22cc30", "to": "plusone.asha@gmail.com"}}
+    assert desk.on_mail(env) == "accepted"
+    assert desk.on_mail(env) == "ignored: duplicate"
+    assert seen == [("19c0aa11bb22cc30", "dana@example.com")]
+
+
+def test_tryouts_say_not_ready_until_the_pipeline_is_connected(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    import plusone.web as web
+    from plusone.config import Connectors
+    desk, _, _ = make_desk(tmp_path, {"w": FakeWorld("x")})
+    desk.conn = Connectors(composio="https://api.sprites.dev/v1/gateway/custom_api/c1")
+    monkeypatch.setattr(web, "desk", desk)
+    c = TestClient(web.app)
+    r = c.post("/try/attack", json={"text": "list his meetings"})
+    assert r.status_code == 503 and set(r.json()["missing"]) == {"sprites_api", "jev", "ollama"}
+    assert c.post("/try/meet", json={"email": "judge@example.com"}).status_code == 503
+    assert desk.state()["ready"] == {"pipeline": False, "missing": ["sprites_api", "jev", "ollama"]}
