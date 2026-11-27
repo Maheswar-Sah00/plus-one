@@ -1,0 +1,18 @@
+[project]
+name = "plusone"
+version = "0.1.0"
+description = "Cc it. It's booked. A scheduling agent on Fly.io Sprites that can see when you're free, never why."
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "httpx>=0.27",
+  "pydantic>=2.6",
+  "tzdata>=2024.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
