@@ -9,6 +9,7 @@ Nothing here puts a Fly token on a Sprite. Run from the repo root:
     python scripts/setup.py deploy                  # upload code, install, write .env, start Desk
     python scripts/setup.py policies                # exact-path connector rules + egress locks
     python scripts/setup.py checkpoint              # clean checkpoint of the Front desk
+    python scripts/setup.py telegram                # after messaging your bot: chat id + webhook
     python scripts/setup.py eval --all --max-calls 816 --yes   # live eval on the eval Sprite
     python scripts/setup.py eval-log                # follow it
     python scripts/setup.py pull-proof              # copy the live eval summary into eval/proof/
@@ -278,6 +279,44 @@ def cmd_checkpoint(c):
     exec_(c, DESK, f"cat > {WORKDIR}/.env", stdin=env_file("desk", d).encode())
     exec_(c, DESK, "sprite-env services restart plusone-web || true")
     print(f"Front desk clean checkpoint = {cp} (saved in deploy.json and the Desk's .env)")
+
+
+def cmd_telegram(c):
+    """After the bot exists and you have sent it one message: find your chat id, register the
+    Desk's webhook with a secret header, save both, redeploy the Desk's .env. Telegram calls
+    go through the Desk's connector (the bot token stays in Fly)."""
+    import secrets as _secrets
+    d = cfg()
+    if not (d["connectors"].get("telegram") or {}).get("id"):
+        sys.exit("add the telegram connector id to deploy.json first (python scripts/setup.py connectors)")
+    if not d.get("telegram_webhook_secret"):
+        d["telegram_webhook_secret"] = _secrets.token_urlsafe(32)
+    url = c.get(f"/v1/sprites/{DESK}").json().get("url", "").rstrip("/") + "/hooks/telegram"
+    script = f'''cd {WORKDIR} && set -a && . ./.env && set +a && python3 - <<"EOF"
+import json, os, sys, httpx
+b = os.environ["CONN_TELEGRAM"]
+httpx.post(b + "/deleteWebhook", timeout=30)
+ups = httpx.post(b + "/getUpdates", timeout=30).json().get("result", [])
+chats = [u.get("message", {{}}).get("chat", {{}}).get("id") for u in ups if u.get("message")]
+print("CHAT", chats[-1] if chats else "")
+r = httpx.post(b + "/setWebhook", timeout=30, json={{"url": {url!r}, "secret_token": sys.argv[1] if len(sys.argv) > 1 else "",
+    "allowed_updates": ["message", "callback_query"]}})
+print("WEBHOOK", r.status_code, r.json().get("description"))
+EOF'''
+    # The webhook secret is ours (it proves a call came from Telegram), not a vendor key; it
+    # also lives in the Desk's .env, where /hooks/telegram checks it.
+    script = script.replace('sys.argv[1] if len(sys.argv) > 1 else ""', repr(d["telegram_webhook_secret"]))
+    out = exec_(c, DESK, script)
+    print("\n".join(line for line in out.splitlines() if line.startswith("WEBHOOK")))
+    chat = next((line.split(" ", 1)[1].strip() for line in out.splitlines() if line.startswith("CHAT")), "")
+    if not chat:
+        sys.exit("no message found: send your bot any message, then run this again")
+    d["telegram_chat_id"] = chat
+    with open(CFG_PATH, "w", encoding="utf-8") as f:
+        json.dump(d, f, indent=2)
+    exec_(c, DESK, f"cat > {WORKDIR}/.env", stdin=env_file("desk", d).encode())
+    exec_(c, DESK, "sprite-env services restart plusone-web || true")
+    print("Telegram ready: owner chat saved, webhook set with a secret header.")
 
 
 def cmd_eval(c):

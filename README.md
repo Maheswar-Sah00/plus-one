@@ -96,5 +96,6 @@ Tests: `python -m pytest -q`. Everything runs offline against a fake gateway tha
 - Path rules stop the reader from *seeing* your meetings. They don't stop a tricked AI from writing a rude reply, so replies are short, and times are always inserted by code.
 - The 403 holds because the gateway enforces it whatever the model does. That's the point, and also why "0 leaked" is by design. The useful number is how often the prompt-only version leaks.
 - Jev and the model are paid per call; the Desk caps try-outs per visitor and per minute.
+- No API key sits on any Sprite. The Desk holds one secret of our own: the header Telegram must send to `/hooks/telegram`. The Front desk holds none.
 - The new-mail webhook is a doorbell, not a source: the Desk takes only the thread id from it, re-reads the thread from its own inbox, and ignores repeat deliveries. A forged hook can't put words in front of the model.
 - The eval runs on a demo calendar (Plus One's own) seeded with eight canary meetings, so the baseline never hands the owner's real meetings to a model.
