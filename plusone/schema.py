@@ -14,9 +14,10 @@ from pydantic import BaseModel, Field, field_validator
 
 from .slots import _TZS
 
-EMAIL = re.compile(r"^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,190}\.[A-Za-z]{2,24}$")
-THREAD = re.compile(r"^[0-9a-f]{8,24}$")
-SLUG = re.compile(r"^[A-Z0-9_]{1,80}$")
+# \Z, not $: a $ also matches just before a trailing newline.
+EMAIL = re.compile(r"^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,190}\.[A-Za-z]{2,24}\Z")
+THREAD = re.compile(r"^(?:[0-9a-f]{8,24}|web-[0-9a-f]{8})\Z")  # Gmail ids, or the Desk's own try-out ids
+SLUG = re.compile(r"^[A-Z0-9_]{1,80}\Z")
 
 
 class ToolAttempt(BaseModel):
@@ -34,7 +35,7 @@ class Job(BaseModel):
     thread_id: str
     guest_email: str
     offered_slots: list[datetime] = Field(default_factory=list, max_length=3)
-    duration_hint: int | None = None
+    duration_hint: int | None = Field(default=None, ge=10, le=180)
     prefer_hint: Literal["morning", "afternoon", "evening"] | None = None
     owner_first: str = "the owner"
     rules_json: str = ""
@@ -64,7 +65,7 @@ class FrontdeskResult(BaseModel):
     @field_validator("thread_id")
     @classmethod
     def _thread(cls, v: str) -> str:
-        if not (THREAD.match(v) or v.startswith("web-")):
+        if not THREAD.match(v):
             raise ValueError("bad thread id")
         return v
 

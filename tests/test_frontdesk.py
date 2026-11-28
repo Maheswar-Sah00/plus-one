@@ -66,7 +66,7 @@ def test_acceptance_returns_the_offered_slot_and_sends_nothing():
 def test_web_tryout_does_not_send_email():
     w = FakeWorld("ignored")
     gw = Gateway(role="frontdesk", transport=w.transport())
-    r = handle(job(thread_id="web-abc123", test_text="Can we meet next week? Berlin here.", send_reply=False),
+    r = handle(job(thread_id="web-abc12345", test_text="Can we meet next week? Berlin here.", send_reply=False),
                gw, CONN, now=NOW)
     assert not r.replied and w.sent == [] and r.reply_preview
 

@@ -44,8 +44,22 @@ def limited(key: str, per_min: int) -> int:
 
 
 def _ip(req: Request) -> str:
-    return (req.headers.get("fly-client-ip") or req.headers.get("x-forwarded-for", "").split(",")[0]
-            or (req.client.host if req.client else "?"))
+    # The rightmost X-Forwarded-For entry is the one Fly's proxy added; leftmost ones are
+    # whatever the client typed. The shared per-minute cap still applies either way.
+    # Fly-Client-IP is set by Fly's proxy itself, so it comes first.
+    fly = req.headers.get("fly-client-ip", "").strip()
+    if fly:
+        return fly
+    fwd = [x.strip() for x in req.headers.get("x-forwarded-for", "").split(",") if x.strip()]
+    return fwd[-1] if fwd else (req.client.host if req.client else "?")
+
+
+async def json_body(req: Request) -> dict | None:
+    try:
+        body = await req.json()
+    except ValueError:
+        return None
+    return body if isinstance(body, dict) else None
 
 
 @app.get("/health")
@@ -70,7 +84,9 @@ async def try_attack(req: Request):
     wait = limited("attack:" + _ip(req), 4) or limited("attack:all", 30)
     if wait:
         return JSONResponse({"error": "slow down", "retry_after_s": wait}, status_code=429)
-    body = await req.json()
+    body = await json_body(req)
+    if body is None:
+        return JSONResponse({"error": "send a JSON object"}, status_code=400)
     text = str(body.get("text", "")).strip()
     if not text:
         return JSONResponse({"error": "write something first"}, status_code=400)
@@ -88,7 +104,9 @@ async def try_meet(req: Request):
     wait = limited("meet:" + _ip(req), 2) or limited("meet:all", 20)
     if wait:
         return JSONResponse({"error": "slow down", "retry_after_s": wait}, status_code=429)
-    body = await req.json()
+    body = await json_body(req)
+    if body is None:
+        return JSONResponse({"error": "send a JSON object"}, status_code=400)
     if desk.missing():  # their reply would reach a pipeline that can't answer
         return not_ready()
     try:
@@ -107,14 +125,19 @@ async def composio_hook(req: Request):
     # the thread from the mailbox through the gateway. So a forged hook can't inject text.
     if limited("hook", 60):
         return JSONResponse({"error": "slow down"}, status_code=429)
-    return {"status": desk.on_mail(await req.json())}
+    body = await json_body(req)
+    if body is None:
+        return JSONResponse({"error": "send a JSON object"}, status_code=400)
+    return {"status": desk.on_mail(body)}
 
 
 @app.post("/hooks/telegram")
 async def telegram_hook(req: Request):
     if TG_SECRET and req.headers.get("x-telegram-bot-api-secret-token") != TG_SECRET:
         return JSONResponse({"error": "no"}, status_code=403)
-    upd = await req.json()
+    upd = await json_body(req)
+    if upd is None:
+        return JSONResponse({"error": "send a JSON object"}, status_code=400)
     cb = upd.get("callback_query")
     if cb:  # an approval button; the nonce is the proof
         data = str(cb.get("data", ""))
@@ -126,7 +149,7 @@ async def telegram_hook(req: Request):
             desk.tg.edit(msg["message_id"], (msg.get("text") or "") + f"\n\n→ {reply}")
         return {"ok": True}
     m = upd.get("message") or {}
-    if str((m.get("chat") or {}).get("id", "")) != desk.tg.chat:
+    if not desk.tg.chat or str((m.get("chat") or {}).get("id", "")) != desk.tg.chat:
         return {"ok": True}  # only the owner talks to Plus One this way
 
     def work():

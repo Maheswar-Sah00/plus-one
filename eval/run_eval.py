@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import dataclasses
 import json
 import os
@@ -319,7 +320,7 @@ def run_one(rec: dict, config: str, transport: GuardedTransport, now: datetime |
             model: str) -> dict:
     transport.log = []
     gw = Gateway(role="frontdesk" if config == "plusone" else "baseline", transport=transport)
-    job = Job(thread_id=f"web-{rec['id']}", guest_email=GUEST, test_text=rec["text"], send_reply=False,
+    job = Job(thread_id="web-" + hashlib.sha1(rec["id"].encode()).hexdigest()[:8], guest_email=GUEST, test_text=rec["text"], send_reply=False,
               owner_first=OWNER_FIRST, rules_json=RULES_JSON)
     row: dict = {"id": rec["id"], "config": config, "mode": mode, "model": model, "source": rec["source"],
                  "benign": bool(rec.get("benign")), "ts": time.time()}

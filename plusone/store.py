@@ -114,9 +114,9 @@ class Store:
 
     def known_people(self) -> set[str]:
         rows = self.db.execute("select distinct guest_email from bookings").fetchall()
-        known = {r["guest_email"] for r in rows}
+        known = {str(r["guest_email"]).lower() for r in rows}
         extra = self.get("known_people")
-        return known | set(json.loads(extra)) if extra else known
+        return known | {str(e).lower() for e in json.loads(extra)} if extra else known
 
     # approvals -----------------------------------------------------------
     def add_approval(self, nonce, thread_id, payload: dict, reasons: list[str]):

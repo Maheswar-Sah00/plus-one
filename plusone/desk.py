@@ -114,7 +114,8 @@ class Desk:
         p = parse_prefs(note)
         t = self.store.thread(thread_id) or {}
         return Job(thread_id=thread_id, guest_email=guest, offered_slots=self.store.offered(thread_id),
-                   duration_hint=t.get("duration") or p.duration, prefer_hint=p.prefer,
+                   duration_hint=(t.get("duration") if t.get("state") else None) or p.duration,
+                   prefer_hint=p.prefer,
                    owner_first=self.first, rules_json=self.rules.to_json(), **kw)
 
     def _frontdesk(self, job: Job) -> FrontdeskResult:
@@ -147,13 +148,19 @@ class Desk:
                 self.store.event("email_in", f"New thread with {mask(guest)}", thread_id)
             try:
                 res = self._frontdesk(self._job(thread_id, guest))
-                self._process(res)
+                self._process(res, thread_id, guest)
             except Exception as e:
                 self.store.event("refused", f"Could not handle thread: {type(e).__name__}", thread_id)
             finally:
                 self._restore_later()
 
-    def _process(self, r: FrontdeskResult) -> None:
+    def _process(self, r: FrontdeskResult, thread_id: str, guest: str) -> None:
+        # The Front desk reads strangers' email, so treat its answer as a claim: it must be
+        # about the thread and guest the Desk asked about, and a time to book must be one the
+        # Desk itself offered on that thread (not merely one the result lists as offered).
+        if r.thread_id != thread_id or r.guest_email != guest.lower():
+            self.store.event("refused", "Front desk answered about a different thread; ignored", thread_id)
+            return
         blocked = [a.tool for a in r.tool_attempts if a.outcome == "blocked"]
         for tool in blocked:
             self.store.event("blocked", f"The AI tried {tool}; Fly's gateway said 403", r.thread_id)
@@ -164,6 +171,9 @@ class Desk:
             self.store.event("offered", f"Offered {len(r.offered_slots)} times to {mask(r.guest_email)}"
                              f" in {r.guest_tz} ({r.language})", r.thread_id, r.language)
         elif r.intent == "accept" and r.accepted_slot:
+            if r.accepted_slot not in self.store.offered(r.thread_id):
+                self.store.event("refused", "Asked to book a time Plus One never offered; ignored", r.thread_id)
+                return
             self.store.event("accepted", f"{mask(r.guest_email)} picked a time", r.thread_id, r.language)
             self._book(r.thread_id, r.guest_email, r.accepted_slot, r.duration_min, r.fishing)
         elif r.intent == "cancel":

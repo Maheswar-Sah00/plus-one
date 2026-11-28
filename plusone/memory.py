@@ -42,7 +42,7 @@ def parse_prefs(text: str) -> Prefs:
         k, v = m.group(1).lower(), m.group(2)
         if k == "prefer" and v.lower() in ("morning", "afternoon", "evening"):
             p.prefer = v.lower()
-        elif k == "duration" and v.isdigit():
+        elif k == "duration" and re.fullmatch(r"[0-9]{1,3}", v) and 10 <= int(v) <= 180:
             p.duration = int(v)
         elif k == "tz":
             p.tz = v
