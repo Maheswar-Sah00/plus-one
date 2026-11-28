@@ -6,6 +6,16 @@
 
 Built for Fly.io Hacksgiving 2026 (23–29 Nov).
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Hero](docs/screenshots/1-hero.png) | ![What a stranger's email can see](docs/screenshots/2-hero-freebusy.png) |
+| ![Try to make it leak: Fly answers 403](docs/screenshots/3-try-to-leak.png) | ![Cc it, it's booked](docs/screenshots/4-cc-it.png) |
+| ![Live board and gateway log](docs/screenshots/5-live.png) | ![System diagram](docs/screenshots/6-system.png) |
+
+*Taken from the board's `?demo=1` mode, which uses labelled sample data; the live URL shows real calls.*
+
 ## Judges: start here (60 seconds, no sign-up)
 
 1. **Watch it think:** open the live board at **https://plusone-desk-b63c6.sprites.app**. You'll see both Sprites, every gateway call (green 200, red 403), and the live feed.

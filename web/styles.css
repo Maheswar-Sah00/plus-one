@@ -524,7 +524,7 @@ ul.sq li::before { content: ""; position: absolute; left: 2px; top: 9px; width: 
 .wcard { scroll-snap-align: start; border-radius: 20px; background: var(--card); box-shadow: var(--shadow-card); overflow: hidden; display: flex; flex-direction: column; }
 .wvis { position: relative; height: 200px; overflow: hidden; isolation: isolate; background: linear-gradient(180deg, var(--sky-1), var(--sky-2) 70%, var(--sky-3)); display: grid; place-items: center; }
 .wvis .sky-card { height: 52%; }
-.wcard h3 { margin: 18px 20px 6px; font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+.wcard h3 { margin: 18px 20px 22px; font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
 .wcard p { margin: 0 20px 22px; font-size: 13.5px; line-height: 20px; color: var(--ink-2); }
 .mini { position: relative; z-index: 1; }
 .mini.key { display: grid; justify-items: center; gap: 0; transform: translateY(-14px); }

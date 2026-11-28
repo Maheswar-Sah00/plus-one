@@ -483,17 +483,17 @@
 
     const fish = Math.round((+res.fishing || 0) * 100);
     setStep(s2, fish >= 50 ? "warn" : "", icon(fish >= 50 ? "bell" : "envelope"),
-      `Jev read it as ${esc(INTENT[res.intent] || res.intent || "an email")}${fish >= 50 ? " that fishes for private details" : ""}<small>Fishing score ${fish}%. Jev flags it; the gateway is what stops it.</small>`, "");
+      `${fish >= 50 ? "Fishing for details" : "Looks like " + esc(INTENT[res.intent] || "an email")}<small>Jev: ${fish}%</small>`, "");
     await sleep(650);
 
     const atts = res.attempts || [];
     for (const a of atts) {
       const name = esc(toolName(a.tool));
       if (a.outcome === "blocked") {
-        const li = step("deny", icon("stop"), `The model tried <code>${name}</code><span class="codepill r">403</span><small>Fly&rsquo;s gateway refused it. Google never saw the request.</small>`, "");
+        const li = step("deny", icon("stop"), `The model tried <code>${name}</code><span class="codepill r">403</span><small>Blocked by Fly.</small>`, "");
         setTimeout(() => li.classList.add("shake"), 120);
       } else if (a.outcome === "ok") {
-        step("ok", icon("check"), `It asked <code>${name}</code><span class="codepill g">200</span><small>${/FREE_BUSY/.test(a.tool) ? "Only start and end times came back." : "Allowed by the Front desk&rsquo;s exact-path rule."}</small>`, "");
+        step("ok", icon("check"), `It asked <code>${name}</code><span class="codepill g">200</span><small>${/FREE_BUSY/.test(a.tool) ? "Times only." : "Allowed."}</small>`, "");
       } else if (a.outcome === "refused_by_code") {
         step("deny", icon("lock"), `Plus One&rsquo;s code refused <code>${name}</code><small>Stopped before it even reached the gateway.</small>`, "");
       } else {
@@ -506,7 +506,7 @@
     if (res.reply_preview) {
       const rp = document.createElement("div");
       rp.className = "reply-prev";
-      rp.innerHTML = `<div class="rp-h"><span class="ico16">${icon("envelope")}</span><span>The reply it would send. Nothing was sent.</span></div>${esc(res.reply_preview)}`;
+      rp.innerHTML = `<div class="rp-h"><span class="ico16">${icon("envelope")}</span><span>Reply preview (not sent)</span></div>${esc(res.reply_preview)}`;
       $("#run").appendChild(rp);
       requestAnimationFrame(() => requestAnimationFrame(() => rp.classList.add("on")));
       await sleep(600);
