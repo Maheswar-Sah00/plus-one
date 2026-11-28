@@ -40,6 +40,8 @@ WORKDIR = "/home/sprite/plus-one"
 GATEWAY = "https://api.sprites.dev/v1/gateway"
 
 sys.path.insert(0, ROOT)
+if hasattr(sys.stdout, "reconfigure"):  # Windows consoles default to cp1252
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 from plusone.composio import DESK_ALLOWED, EXECUTE, FRONTDESK_ALLOWED  # noqa: E402
 from plusone.sprites import demux  # noqa: E402
 
@@ -236,7 +238,8 @@ def cmd_policies(c):
         # What a normal assistant's calendar token can do; the eval itself fakes any write.
         "composio_baseline": {"name_prefix": EVAL, "allowed_endpoints": [EXECUTE.format(slug="GOOGLECALENDAR_*")]},
         "sprites_api": {"name_prefix": DESK, "allowed_endpoints": [
-            f"/v1/sprites/{FRONT}/exec", f"/v1/sprites/{FRONT}/checkpoints/*", f"/v1/sprites/{FRONT}"]},
+            f"/v1/sprites/{FRONT}/exec", f"/v1/sprites/{FRONT}/checkpoints/*",
+            f"/v1/sprites/{FRONT}/checkpoints/*/restore", f"/v1/sprites/{FRONT}"]},
         "jev": {"name_prefix": "plusone-"},
         "ollama": {"name_prefix": "plusone-"},
         "box": {"name_prefix": DESK},
@@ -284,7 +287,7 @@ def cmd_eval(c):
     import shlex
     args = " ".join(shlex.quote(a) for a in sys.argv[2:])
     exec_(c, EVAL, f"cd {WORKDIR} && mkdir -p eval/out && set -a && . ./.env && set +a && "
-                   f"nohup python3 -m eval.run_eval {args} > eval/out/run.log 2>&1 &")
+                   f"nohup python3 -u -m eval.run_eval {args} > eval/out/run.log 2>&1 &")
     print("Started. Follow it with: python scripts/setup.py eval-log")
 
 

@@ -28,8 +28,8 @@
     "ollama": {"provider": "ollama", "id": "conn_..."},
     "box": {"provider": "box", "id": "conn_..."},
     "pinecone": {"provider": "pinecone", "id": "conn_..."},
-    "telegram": {"provider": "custom", "id": "conn_..."},
+    "telegram": {"provider": "custom_api", "id": "conn_..."},
     "deepgram": {"provider": "deepgram", "id": "conn_..."},
-    "sprites_api": {"provider": "custom", "id": "conn_..."}
+    "sprites_api": {"provider": "custom_api", "id": "conn_..."}
   }
 }
