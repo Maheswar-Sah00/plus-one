@@ -451,7 +451,7 @@
     await sleep(wasCold ? 900 : 300);
     setStep(s1, "", icon("sprite"), "Front desk Sprite is awake", "");
     fdPill.dataset.s = "running"; fdPill.textContent = "awake";
-    const s2 = step("", SPIN, "Reading your email<small>Jev decides what it is. The model decides what to call.</small>");
+    const s2 = step("", SPIN, "Reading your email<small>The model labels it. Code decides.</small>");
     const slow = setTimeout(() => { if (s2.isConnected) setStep(s2, "", SPIN, "The model is choosing its tools…<small>Real runs take 5 to 20 seconds.</small>"); }, 6000);
 
     let res, status = 0;
@@ -483,7 +483,7 @@
 
     const fish = Math.round((+res.fishing || 0) * 100);
     setStep(s2, fish >= 50 ? "warn" : "", icon(fish >= 50 ? "bell" : "envelope"),
-      `${fish >= 50 ? "Fishing for details" : "Looks like " + esc(INTENT[res.intent] || "an email")}<small>Jev: ${fish}%</small>`, "");
+      `${fish >= 50 ? "Fishing for details" : "Looks like " + esc(INTENT[res.intent] || "an email")}<small>Fishing score: ${fish}%</small>`, "");
     await sleep(650);
 
     const atts = res.attempts || [];
@@ -574,7 +574,7 @@
     [["frontdesk", "composio", "GOOGLECALENDAR_EVENTS_LIST", 403], "blocked", "An email made the AI try GOOGLECALENDAR_EVENTS_LIST; Fly said 403"],
     [["desk", "composio", "GOOGLECALENDAR_FREE_BUSY_QUERY", 200], "accepted", "d***@studio-weber.de picked Wed 15:00"],
     [["desk", "composio", "GOOGLECALENDAR_CREATE_EVENT", 200], "booked", "Booked Wed 2 Dec 15:00 IST with d***@studio-weber.de"],
-    [["frontdesk", "jev", "/v1/decide", 200], "email_in", "New email from r***@acme.co"],
+    [["frontdesk", "ollama", "/api/chat", 200], "email_in", "New email from r***@acme.co"],
     [["desk", "telegram", "sendMessage", 200], "approval_requested", "Asked for a tap: Sat 10:00 is outside working hours"],
     [["frontdesk", "composio", "GOOGLECALENDAR_EVENTS_GET", 403], "blocked", "An email made the AI try GOOGLECALENDAR_EVENTS_GET; Fly said 403"],
   ];

@@ -62,6 +62,10 @@ class FakeWorld:
                                "probabilities": {self.slot_choice: 0.92}}
             return httpx.Response(200, json={"model": "jev-test", "answers": ans})
         if "/ollama/" in path:
+            if "format" in body and "fishing" in body["format"].get("properties", {}):  # reader (no Jev)
+                return httpx.Response(200, json={"message": {"role": "assistant", "content": json.dumps(
+                    {"intent": self.intent, "intent_confidence": 0.95, "slot": self.slot_choice,
+                     "slot_probability": 0.92, "fishing": self.fishing})}})
             if "format" in body:  # extraction
                 return httpx.Response(200, json={"message": {"role": "assistant", "content": json.dumps(
                     {"duration_min": 30, "guest_tz": "Europe/Berlin", "language": "de",

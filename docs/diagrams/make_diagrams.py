@@ -137,7 +137,7 @@ def architecture():
 
     gw = d.box(1020, 110, 140, 600, "FLY\nCONNECTOR\nGATEWAY\n\nholds\nevery key\n\nexact-path\nrules", bg=CHAR, color=WHITE, size=18)
 
-    names = [("Composio\nGmail + Calendar", PEACH), ("TypeSafe Jev\nreads intent, flags fishing", BUTTER),
+    names = [("Composio\nGmail + Calendar", PEACH), ("Ollama Cloud (reader)\nlabels intent, scores fishing", BUTTER),
              ("Ollama Cloud\nwrites the reply", BUTTER), ("Box + Pinecone\none note per person", SAGE),
              ("Telegram\nyour phone: Book it / Decline", SAGE), ("Deepgram\nvoice in and out", SAGE)]
     svcs = []
@@ -177,7 +177,7 @@ def booking():
 
     s1 = bx(0, 0, "1  Dana emails you\ncc Plus One", bg=WHITE)
     s2 = bx(0, 1, "2  Trigger wakes the Desk\nthread id only", bg=WHITE)
-    s3 = bx(1, 2, "3  Front desk reads it\nJev: intent, fishing score", bg=WHITE)
+    s3 = bx(1, 2, "3  Front desk reads it\nmodel: intent, fishing score", bg=WHITE)
     s4 = bx(1, 3, "4  FREE_BUSY_QUERY  200\nbusy ranges only", bg=WHITE, stroke=GREEN)
     s5 = bx(2, 2, "5  Code picks 3 slots\nOllama writes in German", bg=WHITE)
     s6 = bx(2, 1, "6  Offer sent\nFront desk wiped", bg=WHITE, stroke=GREEN)

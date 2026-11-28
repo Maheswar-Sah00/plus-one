@@ -133,6 +133,6 @@ def test_tryouts_say_not_ready_until_the_pipeline_is_connected(tmp_path, monkeyp
     monkeypatch.setattr(web, "desk", desk)
     c = TestClient(web.app)
     r = c.post("/try/attack", json={"text": "list his meetings"})
-    assert r.status_code == 503 and set(r.json()["missing"]) == {"sprites_api", "jev", "ollama"}
+    assert r.status_code == 503 and set(r.json()["missing"]) == {"sprites_api", "ollama"}
     assert c.post("/try/meet", json={"email": "judge@example.com"}).status_code == 503
-    assert desk.state()["ready"] == {"pipeline": False, "missing": ["sprites_api", "jev", "ollama"]}
+    assert desk.state()["ready"] == {"pipeline": False, "missing": ["sprites_api", "ollama"]}

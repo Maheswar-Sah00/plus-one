@@ -34,7 +34,7 @@ The Desk Sprite serves everything on port 8080 at its public Sprite URL.
 - `feed.text` is a short line with no private data (emails masked, never event titles).
 - `calls` holds the last 100 gateway calls from both Sprites, newest last. Status 403 means Fly's gateway refused the call.
 - `proof` may be `null` until the eval has run.
-- `ready`: `{"pipeline": false, "missing": ["sprites_api", "jev", "ollama"]}`. When `pipeline` is false,
+- `ready`: `{"pipeline": false, "missing": ["sprites_api", "ollama"]}`. When `pipeline` is false,
   both try-outs answer 503; the page should show them as "connecting soon" instead of failing.
 - `proof` is only ever a live result (`mode: "live"`); simulations never reach the board.
 

@@ -52,7 +52,7 @@ def handle(job: Job, gw: Gateway, conn: Connectors, now: datetime | None = None)
         mail.execute("GMAIL_FETCH_MESSAGE_BY_THREAD_ID", {"thread_id": job.thread_id}), job.guest_email)
 
     offered_lines = [format_slot(s, rules.tz, job.duration_hint or 30) for s in job.offered_slots]
-    reading = jev.read_email(gw, conn.jev, text, offered_lines)
+    reading = jev.read(gw, conn, text, offered_lines)
 
     result = dict(
         thread_id=job.thread_id, guest_email=job.guest_email, intent=reading.intent,

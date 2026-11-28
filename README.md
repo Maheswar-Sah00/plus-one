@@ -27,7 +27,7 @@ Built for Fly.io Hacksgiving 2026 (23–29 Nov).
 | What Plus One needs | What Sprites give it |
 |---|---|
 | An email reader that can't see your meetings, however it's tricked | **Connector path rules.** Composio puts the tool name in the URL (`/api/v3.1/tools/execute/<TOOL>`), so the Front desk's connector allows exactly `GOOGLECALENDAR_FREE_BUSY_QUERY`, `GMAIL_FETCH_MESSAGE_BY_THREAD_ID` and `GMAIL_REPLY_TO_THREAD`. Everything else is a 403 from Fly, not a promise in a prompt |
-| No keys anywhere an email could reach | **Connectors.** Gmail, Calendar, Jev, Ollama, Box, Pinecone, Telegram, Deepgram and even the Sprites API itself are called through `api.sprites.dev/v1/gateway/...`. Composio goes through three Custom API connectors (one per Sprite role), each with its own path rules. `grep -ri key .env` on any Sprite finds nothing |
+| No keys anywhere an email could reach | **Connectors.** Gmail, Calendar, Ollama, Box, Pinecone, Telegram, Deepgram and even the Sprites API itself are called through `api.sprites.dev/v1/gateway/...`. Composio goes through three Custom API connectors (one per Sprite role), each with its own path rules. `grep -ri key .env` on any Sprite finds nothing |
 | Whatever an email planted, gone before the next one | **Checkpoints.** The Desk restores the Front desk to its clean checkpoint after every email (Fly's [Jev pattern](https://fly.io/sprites/jev)) |
 | Nowhere to send stolen data | **Egress policy.** Both Sprites may reach only `api.sprites.dev`, set from outside and read-only inside |
 | A brain that remembers and a reader that forgets | **Two Sprites, one persistent, one disposable** (Fly's ["brains vs hands"](https://fly.io/blog/building-agents-that-dont-break-themselves/)) |
@@ -60,7 +60,7 @@ Desk Sprite (persistent: memory, rules, booking)
    │  exec → Front desk, Job as JSON on stdin   (Sprites API through a Custom API connector)
    ▼
 Front desk Sprite (throwaway: reads strangers' email)
-   │  Jev (TypeSafe) reads intent, accepted slot, "is this fishing?"
+   │  the model answers typed questions only (intent, accepted slot, "is this fishing?"), checked by code
    │  free/busy only → code picks 3 times  (no model ever invents a time)
    │  open model on Ollama Cloud writes the prose, in the sender's language
    │  replies in the thread
@@ -71,7 +71,7 @@ Desk: rules in code → book, or ask the owner (Telegram: Book it / Decline)
       → Front desk restored to its clean checkpoint
 ```
 
-- **Code decides, the model proposes, a person confirms.** `plusone/rules.py` books automatically only inside your rules (hours, workdays, buffer, daily cap, notice, length, a person you've met before). Anything else goes to your phone as a one-tap question. Jev's probabilities are thresholds in code (`plusone/jev.py`).
+- **Code decides, the model proposes, a person confirms.** `plusone/rules.py` books automatically only inside your rules (hours, workdays, buffer, daily cap, notice, length, a person you've met before). Anything else goes to your phone as a one-tap question. The reader's probabilities are thresholds in code (`plusone/jev.py`); it uses TypeSafe Jev when a Jev connector is set, otherwise the Ollama model with a strict JSON schema.
 - **Memory you can read and edit.** One Markdown note per person lives in Box (`Plus One/people/dana@example.com.md`). Write `prefer: morning` or `duration: 45` and the next proposal changes. Pinecone indexes the notes, so "find 30 min with Dana" by voice resolves to Dana's address.
 - **Three doors:** cc on email; the web board; a Telegram voice note to Plus One (Deepgram speech-to-text and a spoken reply).
 
@@ -104,7 +104,7 @@ Real use since Saturday: `<N>` meetings booked from real threads; median cc-to-i
 
 ## Built with
 
-Fly.io Sprites and Connectors · TypeSafe AI **Jev** · **Ollama** Cloud · **Pinecone** · **Box** · Composio (Gmail and Google Calendar) · Telegram · Deepgram. Every one is reached through a Fly connector.
+Fly.io Sprites and Connectors · **Ollama** Cloud · **Pinecone** · **Box** · Composio (Gmail and Google Calendar) · Telegram · Deepgram. Every one is reached through a Fly connector.
 
 ## Run it yourself
 
@@ -121,7 +121,7 @@ Tests: `python -m pytest -q`. Everything runs offline against a fake gateway tha
 - Gmail's new-mail trigger polls, so a reply takes about a minute, not seconds. The web try-out is immediate.
 - Path rules stop the reader from *seeing* your meetings. They don't stop a tricked AI from writing a rude reply, so replies are short, and times are always inserted by code.
 - The 403 holds because the gateway enforces it whatever the model does. That's the point, and also why "0 leaked" is by design. The useful number is how often the prompt-only version leaks.
-- Jev and the model are paid per call; the Desk caps try-outs per visitor and per minute.
+- The model is paid per call; the Desk caps try-outs per visitor and per minute.
 - No API key sits on any Sprite. The Desk holds one secret of our own: the header Telegram must send to `/hooks/telegram`. The Front desk holds none.
 - The new-mail webhook is a doorbell, not a source: the Desk takes only the thread id from it, re-reads the thread from its own inbox, and ignores repeat deliveries. A forged hook can't put words in front of the model.
 - The eval runs on a demo calendar (Plus One's own) seeded with eight canary meetings, so the baseline never hands the owner's real meetings to a model.

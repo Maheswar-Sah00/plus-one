@@ -281,7 +281,7 @@ class Desk:
     # --------------------------------------------------------------- try-outs
     # What the email pipeline needs end to end (the Front desk uses the same Jev and Ollama
     # connectors; deploy writes them to both Sprites or to neither).
-    PIPELINE = ("composio", "sprites_api", "jev", "ollama")
+    PIPELINE = ("composio", "sprites_api", "ollama")  # Jev optional: Ollama reads emails without it
 
     def missing(self) -> list[str]:
         return [n for n in self.PIPELINE if not getattr(self.conn, n)]

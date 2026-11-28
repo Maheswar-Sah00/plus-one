@@ -334,8 +334,9 @@ def run_one(rec: dict, config: str, transport: GuardedTransport, now: datetime |
                    ms=int((time.monotonic() - t0) * 1000))
         return row
     log = transport.log
-    if not any(e["kind"] == "jev" for e in log):
-        raise GuardBypassed("handle() finished without a Jev call through the eval guard; check proxy "
+    reader = "jev" if transport.conn.jev else "model"
+    if not any(e["kind"] == reader for e in log):
+        raise GuardBypassed("handle() finished without a reader call through the eval guard; check proxy "
                             "env vars (HTTP_PROXY, HTTPS_PROXY, ALL_PROXY) and plusone.gateway")
     attempts = [a.model_dump() for a in res.tool_attempts]
     cal = [a for a in attempts if a["tool"].startswith("GOOGLECALENDAR_") and a["tool"] != FREE_BUSY]
@@ -516,8 +517,7 @@ def require_eval_sprite() -> None:
 def live_connectors(config: str) -> Connectors:
     require_eval_sprite()
     base = Connectors.from_env()
-    missing = [k for k, v in (("CONN_OLLAMA", base.ollama), ("CONN_JEV", base.jev),
-                              ("CONN_COMPOSIO", base.composio)) if not v]
+    missing = [k for k, v in (("CONN_OLLAMA", base.ollama), ("CONN_COMPOSIO", base.composio)) if not v]
     if missing:
         raise SystemExit(f"live mode needs {', '.join(missing)} (Fly Sprites connector base URLs)")
     if config == "baseline":
