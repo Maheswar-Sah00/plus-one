@@ -130,7 +130,7 @@ def read_email_with_model(gw: Gateway, base: str, text: str, offered: list[str])
     # Fail towards caution: an unreadable answer counts as fishing.
     fishing = _p(a.get("fishing")) if "fishing" in a else 1.0
     return Reading(intent=intent, intent_confidence=_p(a.get("intent_confidence")), slot=slot,
-                   slot_probability=slot_p, fishing=fishing, raw_model=f"ollama:{llm.MODEL}")
+                   slot_probability=slot_p, fishing=fishing, raw_model=f"{llm.LABEL}:{llm.MODEL}")
 
 
 def read(gw: Gateway, conn, text: str, offered: list[str]) -> Reading:

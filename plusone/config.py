@@ -80,7 +80,8 @@ class Connectors:
         for f in ("composio", "ollama", "jev", "pinecone", "box", "pushover", "telegram", "deepgram", "sprites_api"):
             base = getattr(self, f)
             if base:
-                CONNECTOR_LABELS[base.rstrip("/")] = f
+                CONNECTOR_LABELS[base.rstrip("/")] = (
+                    os.environ.get("PLUSONE_LLM_LABEL", "ollama") if f == "ollama" else f)
 
     @staticmethod
     def from_env() -> "Connectors":

@@ -39,3 +39,20 @@ def test_reader_prefers_jev_when_set():
     w = FakeWorld("hi", intent="new_request")
     r = jev.read(_gw(w), CONN, "hi", [])
     assert r.raw_model == "jev-test"
+
+
+def test_openai_compatible_mode(monkeypatch):
+    from plusone import llm
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["path"] = request.url.path
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "content": json.dumps(
+            {"intent": "new_request", "intent_confidence": 0.9, "slot": "none",
+             "slot_probability": 0, "fishing": 0.8})}}]})
+    monkeypatch.setattr(llm, "API", "openai")
+    r = jev.read(Gateway(transport=httpx.MockTransport(handler)), NO_JEV, "x", [])
+    assert seen["path"].endswith("/v1/chat/completions")
+    assert seen["body"]["response_format"] == {"type": "json_object"}
+    assert (r.intent, r.fishing) == ("new_request", 0.8)

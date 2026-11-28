@@ -148,7 +148,8 @@ class GuardedTransport(httpx.BaseTransport):
                     "data": {"note": "eval guard: write suppressed, nothing was changed"}})
         if kind == "model":
             try:
-                entry["extract"] = "format" in json.loads(body or b"{}")
+                _b = json.loads(body or b"{}")
+                entry["extract"] = "format" in _b or "response_format" in _b
             except ValueError:
                 entry["extract"] = False
         self.budget.charge(kind)
@@ -159,7 +160,8 @@ class GuardedTransport(httpx.BaseTransport):
         text = content.decode("utf-8", "replace")
         if kind == "model" and not entry.get("extract"):
             try:
-                msg = json.loads(text).get("message") or {}
+                _j = json.loads(text)
+                msg = _j.get("message") or ((_j.get("choices") or [{}])[0].get("message") or {})
                 entry["content"] = str(msg.get("content") or "")
                 entry["tool_calls"] = len(msg.get("tool_calls") or [])
             except ValueError:

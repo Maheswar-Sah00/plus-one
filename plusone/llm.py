@@ -13,10 +13,34 @@ import os
 from .gateway import Gateway
 
 MODEL = os.environ.get("PLUSONE_MODEL", "gpt-oss:120b")
+# "ollama" (native /api/chat) or "openai" (/v1/chat/completions: Groq, Gemini, Cerebras...).
+API = os.environ.get("PLUSONE_LLM_API", "ollama")
+# What the board calls the model connector (e.g. "groq"); see config.Connectors.
+LABEL = os.environ.get("PLUSONE_LLM_LABEL", "ollama")
+
+
+def _chat_openai(gw: Gateway, base: str, messages: list[dict], tools, schema, model) -> dict:
+    keep = ("role", "content", "tool_calls", "tool_call_id")
+    msgs = [{k: v for k, v in m.items() if k in keep} for m in messages]
+    if schema:
+        # json_object mode is the widely supported one; the schema goes in the prompt and
+        # code validates the answer afterwards anyway.
+        msgs[0] = {**msgs[0], "content": msgs[0]["content"] + "\n\nReturn one JSON object matching "
+                   "this JSON schema, nothing else:\n" + json.dumps(schema)}
+    payload: dict = {"model": model or MODEL, "messages": msgs, "temperature": 0.2}
+    if tools:
+        payload["tools"] = tools
+    if schema:
+        payload["response_format"] = {"type": "json_object"}
+    r = gw.call(base, "POST", "/v1/chat/completions", note=LABEL, json=payload)
+    r.raise_for_status()
+    return r.json()["choices"][0]["message"]
 
 
 def chat(gw: Gateway, base: str, messages: list[dict], *, tools: list[dict] | None = None,
          schema: dict | None = None, model: str | None = None) -> dict:
+    if API == "openai":
+        return _chat_openai(gw, base, messages, tools, schema, model)
     payload: dict = {"model": model or MODEL, "messages": messages, "stream": False,
                      "options": {"temperature": 0.2}}
     if tools:
@@ -102,5 +126,6 @@ def write_reply(gw: Gateway, base: str, *, email_text: str, owner_first: str, la
                     args = {}
             outcome = run_tool(str(args.get("tool", "")), args.get("arguments") or {})
             attempts.append({"tool": str(args.get("tool", "")), "outcome": outcome["status"]})
-            messages.append({"role": "tool", "content": json.dumps(outcome)[:4000]})
+            messages.append({"role": "tool", "tool_call_id": call.get("id", ""),
+                             "content": json.dumps(outcome)[:4000]})
     return "", attempts
