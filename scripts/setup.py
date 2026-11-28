@@ -153,6 +153,16 @@ def bundle() -> bytes:
     return buf.getvalue()
 
 
+TOKEN_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".secrets", "desk-sprites-token")
+
+
+def _desk_token() -> str:
+    try:
+        return open(TOKEN_FILE, encoding="utf-8").read().strip()
+    except OSError:
+        return ""
+
+
 def env_file(role: str, d: dict) -> str:
     conn = d["connectors"]
     g = lambda k: f"{GATEWAY}/{conn[k]['provider']}/{conn[k]['id']}" if conn.get(k) else ""  # noqa: E731
@@ -179,7 +189,11 @@ def env_file(role: str, d: dict) -> str:
     if role == "desk":
         lines.update({
             "CONN_BOX": g("box"), "CONN_PINECONE": g("pinecone"), "CONN_TELEGRAM": g("telegram"),
-            "CONN_DEEPGRAM": g("deepgram"), "CONN_SPRITES_API": g("sprites_api"),
+            "CONN_DEEPGRAM": g("deepgram"),
+            # Fly's gateway refuses to proxy the Sprites API, so the Desk (only) gets a token
+            # scoped to the Front desk, read from a local git-ignored file, never from chat.
+            "CONN_SPRITES_API": "https://api.sprites.dev" if _desk_token() else g("sprites_api"),
+            "PLUSONE_SPRITES_TOKEN": _desk_token(),
             "PLUSONE_OWNER_EMAIL": d["owner_email"], "PLUSONE_EMAIL": d["plusone_email"],
             "PLUSONE_OWNER_CHAT_ID": str(d.get("telegram_chat_id", "")),
             "PLUSONE_TELEGRAM_SECRET": d.get("telegram_webhook_secret", ""),

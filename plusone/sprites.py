@@ -1,9 +1,9 @@
 """Talking to Sprites.
 
-- The Desk drives the Front desk through the Sprites API, reached through a Custom API
-  connector (base https://api.sprites.dev, Bearer token held by Fly). The connector's
-  path rules allow only exec and checkpoint restore on the Front desk Sprite, so even
-  the Desk holds no Fly token.
+- The Desk drives the Front desk through the Sprites API. Fly's gateway refuses connectors
+  whose base URL is the Sprites API itself ("blocked: base URL targets the Sprites API
+  itself"), so the Desk holds one Sprites token scoped by name prefix to the Front desk
+  (PLUSONE_SPRITES_TOKEN). The Front desk, which reads strangers' email, holds no token.
 - keep_awake() holds this Sprite awake while it works, using the local management
   socket (no token needed; it only works from inside the Sprite).
 """
@@ -22,6 +22,19 @@ from .schema import FrontdeskResult, Job
 FRONTDESK = os.environ.get("PLUSONE_FRONTDESK_SPRITE", "plusone-frontdesk")
 CLEAN_CHECKPOINT = os.environ.get("PLUSONE_FRONTDESK_CHECKPOINT", "")
 SOCK = "/.sprite/api.sock"
+
+
+DIRECT = "https://api.sprites.dev"
+
+
+def _auth(base: str, headers: dict | None = None) -> dict:
+    """Bearer header when calling the Sprites API directly (not through the gateway)."""
+    h = dict(headers or {})
+    if base.rstrip("/") == DIRECT:
+        tok = os.environ.get("PLUSONE_SPRITES_TOKEN", "")
+        if tok:
+            h["Authorization"] = f"Bearer {tok}"
+    return h
 
 
 class FrontdeskError(Exception):
@@ -63,7 +76,8 @@ def run_frontdesk(gw: Gateway, base: str, job: Job, workdir: str = "/home/sprite
                    ("cmd", "set -a; . ./.env; set +a; exec python3 -m plusone.frontdesk"),
                    ("stdin", "true"), ("dir", workdir)])
     r = gw.call(base, "POST", f"/v1/sprites/{FRONTDESK}/exec?{q}", note="exec frontdesk",
-                content=job.model_dump_json().encode(), headers={"Content-Type": "application/octet-stream"})
+                content=job.model_dump_json().encode(),
+                headers=_auth(base, {"Content-Type": "application/octet-stream"}))
     text, err, code = demux(r.content)
     for line in reversed(text.splitlines()):
         line = line.strip()
@@ -86,14 +100,14 @@ def restore_frontdesk(gw: Gateway, base: str, checkpoint: str = CLEAN_CHECKPOINT
     if not checkpoint or checkpoint == "v1":
         return False
     r = gw.call(base, "POST", f"/v1/sprites/{FRONTDESK}/checkpoints/{checkpoint}/restore",
-                note="restore frontdesk")
+                note="restore frontdesk", headers=_auth(base))
     # The API streams NDJSON progress lines; a failure can arrive as an "error" line under a 200.
     return r.status_code < 300 and '"type":"error"' not in r.text.replace(" ", "")
 
 
 def frontdesk_state(gw: Gateway, base: str) -> str:
     try:
-        r = gw.call(base, "GET", f"/v1/sprites/{FRONTDESK}", note="frontdesk state")
+        r = gw.call(base, "GET", f"/v1/sprites/{FRONTDESK}", note="frontdesk state", headers=_auth(base))
         return str(r.json().get("status", "unknown"))
     except Exception:
         return "unknown"
