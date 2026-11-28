@@ -334,7 +334,7 @@
       seenCalls.add(key);
       const st3 = +c.status || 0, cls = st3 >= 500 ? "s5" : st3 >= 400 ? "s4" : "s2";
       const p = String(c.path || ""), sl = slug(c);
-      return `<div class="lrow${st3 === 403 ? " r403" : ""}${isNew ? " new" : ""}"><span class="l-t">${clock(c.ts)}</span><span class="l-role${c.role === "frontdesk" ? " fd" : ""}">${c.role === "frontdesk" ? "front desk" : esc(c.role)}</span><span class="l-path" title="${esc(p)}"><span class="prov">${esc(c.provider || "")}</span>${esc(sl)}</span><span class="l-st ${cls}">${st3 || "–"}</span><span class="l-ms">${c.ms != null ? Math.round(c.ms) + "ms" : ""}</span></div>`;
+      return `<div class="lrow${st3 === 403 ? " r403" : ""}${isNew ? " new" : ""}"><span class="l-t">${clock(c.ts)}</span><span class="l-role${c.role === "frontdesk" ? " fd" : ""}">${c.role === "frontdesk" ? "front desk" : esc(c.role)}</span><span class="l-path" title="${esc(p)}"><span class="prov">${esc(c.provider || "")}</span><span class="sl-full">${esc(sl)}</span><span class="sl-short">${esc(toolName(sl))}</span></span><span class="l-st ${cls}">${st3 || "–"}</span><span class="l-ms">${c.ms != null ? Math.round(c.ms) + "ms" : ""}</span></div>`;
     }).join("") : `<div class="log-empty"><span class="ico16">${icon("sprite")}</span>No calls yet. Send an attack above; Fly&rsquo;s answer lands here.</div>`;
     $(".logwrap").classList.toggle("empty", !calls.length);
 

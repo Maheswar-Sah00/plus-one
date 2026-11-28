@@ -504,7 +504,9 @@ ul.sq li::before { content: ""; position: absolute; left: 2px; top: 9px; width: 
 .sm-edge.calls { flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; }
 .sm-edge.calls .r code { text-decoration: line-through; }
 .mk-n { position: absolute; left: -8px; top: -8px; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; box-shadow: 0 0 0 2px #fff; }
-.sm-eg .mk-n, .sm-edge .mk-n { position: static; box-shadow: none; width: 16px; height: 16px; font-size: 10px; }
+.sm-eg .mk-n, .sm-edge .mk-n { position: static; box-shadow: none; width: 16px; height: 16px; font-size: 10px; flex: none; }
+.sm-edge .mk-n { padding: 0; background: var(--ink); color: #fff; border-radius: 50%; }
+.l-path .sl-short { display: none; }
 .sys-caps { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 0; margin: 14px 0 0; }
 .sys-caps li { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; background: var(--card); box-shadow: var(--shadow-card); font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -.01em; }
 .sys-caps b { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 11px; display: grid; place-items: center; }
@@ -618,8 +620,11 @@ ul.sq li::before { content: ""; position: absolute; left: 2px; top: 9px; width: 
   .sys-scroll { display: none; }
   .sysm { display: block; }
   .why-track { margin-left: -18px; padding-left: 18px; scroll-padding: 0 18px; grid-auto-columns: 82vw; }
-  .lrow { grid-template-columns: 54px 1fr 40px; }
-  .lrow .l-role, .lrow .l-ms { display: none; }
+  .lrow { grid-template-columns: 1fr 40px; padding: 6px 14px; }
+  .lrow .l-t, .lrow .l-role, .lrow .l-ms { display: none; }
+  .l-path .prov { min-width: 0; margin-right: 8px; }
+  .l-path .sl-full { display: none; }
+  .l-path .sl-short { display: inline; }
   .approve { position: relative; right: auto; bottom: auto; width: auto; margin-top: 14px; }
   .end-sky { height: 420px; }
   .foot-cards { grid-template-columns: 1fr; bottom: 18px; }

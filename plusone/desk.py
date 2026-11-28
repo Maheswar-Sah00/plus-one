@@ -74,6 +74,12 @@ class Desk:
 
     # ------------------------------------------------------------------ mail
     def on_mail(self, envelope: dict) -> str:
+        status = self._on_mail(envelope)
+        # Last webhook outcome, for debugging the trigger (no addresses, no content).
+        self.store.put("last_hook", json.dumps({"ts": time.time(), "status": status}))
+        return status
+
+    def _on_mail(self, envelope: dict) -> str:
         msg = _find_message(envelope)
         if not msg:
             return "ignored: no message"
