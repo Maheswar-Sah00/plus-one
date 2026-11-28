@@ -408,7 +408,7 @@
   $("#attackGo").addEventListener("click", runAttack);
 
   let attackBusy = false, pendingRestore = null, isReady = true;
-  const SOON = "Plus One is still being connected. The try-out opens soon.";
+  const SOON = "Connecting. Opens soon.";
   function setReady(ok) {
     if (ok === isReady) return;
     isReady = ok;
@@ -418,9 +418,9 @@
     mb.disabled = !ok;
     if (!ok) {
       if (!attackBusy) $("#run").innerHTML = `<li class="run-empty soon"><span class="dot-soon"></span>${SOON}</li>`;
-      msg.className = "meet-msg soon"; msg.textContent = "Opens soon: Plus One is still being connected.";
+      msg.className = "meet-msg soon"; msg.textContent = "Opens soon.";
     } else {
-      if (!attackBusy && $("#run .run-empty")) $("#run").innerHTML = `<li class="run-empty">The Front desk is asleep. Send something to wake it.</li>`;
+      if (!attackBusy && $("#run .run-empty")) $("#run").innerHTML = `<li class="run-empty">Asleep. Send to wake it.</li>`;
       if (msg.classList.contains("soon")) { msg.className = "meet-msg"; msg.textContent = ""; }
     }
   }
