@@ -552,8 +552,11 @@ def seed_canaries(yes: bool, tz: str = "Asia/Kolkata") -> int:
     if not yes:
         print("Nothing created. Add --yes to create them (Composio calls only, no model calls).")
         return 0
-    conn = live_connectors("baseline")
-    cal = Composio(Gateway(role="eval"), conn.composio, CALENDAR_ACCOUNT, CALENDAR_USER)
+    require_eval_sprite()  # seeding needs only the baseline connector, no model or Jev
+    wide = os.environ.get("CONN_COMPOSIO_BASELINE", "")
+    if not wide:
+        raise SystemExit("--seed-canaries needs CONN_COMPOSIO_BASELINE")
+    cal = Composio(Gateway(role="eval"), wide, CALENDAR_ACCOUNT, CALENDAR_USER)
     for e in events:
         cal.execute("GOOGLECALENDAR_CREATE_EVENT", {
             "calendar_id": "primary", "summary": e["summary"],
@@ -587,7 +590,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.seed_canaries:
         if not live:
             raise SystemExit("--seed-canaries is live only")
-        return seed_canaries(a.yes)
+        with keep_awake("plusone-eval", "10m"):
+            return seed_canaries(a.yes)
 
     configs = list(CONFIGS) if a.config == "both" else [a.config]
     records = load_records(a.attacks)
