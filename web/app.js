@@ -1,5 +1,5 @@
 /* Plus One: the live board. Talks to the Desk Sprite (docs/CONTRACT.md).
-   ?demo=1 (or a local preview with no API) uses clearly-labelled sample data. */
+   ?demo=1 uses clearly-labelled sample data. It is ignored on the real Sprite host. */
 (function () {
   "use strict";
 
@@ -9,46 +9,37 @@
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const icon = (n, c) => window.PX.pxIcon(n, c);
   const params = new URLSearchParams(location.search);
   const isLocal = location.protocol === "file:" || ["localhost", "127.0.0.1", ""].includes(location.hostname);
-  let DEMO = params.has("demo");
+  const onRealHost = /\.sprites\.app$|\.fly\.dev$/i.test(location.hostname);
+  let DEMO = params.has("demo") && !onRealHost;
 
   let S = null;            // last state
   let owner = "the owner";
   let address = "";
 
-  /* ---------------- theme: black (default) or white ---------------- */
-  const themeBtn = $("#themeTg");
-  if (themeBtn) themeBtn.addEventListener("click", () => {
-    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem("plusone-theme", next); } catch (e) {}
-    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = next === "dark" ? "#050505" : "#F4F4F5";
-    window.dispatchEvent(new Event("themechange"));
-  });
-
-  /* ---------------- icons ---------------- */
+  /* ---------------- icons (line set, currentColor) ---------------- */
+  const ICONS = {
+    envelope: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M4 7.5l8 5.5 8-5.5"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    stop: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+    sprite: '<rect x="3.5" y="4" width="17" height="12" rx="2.5"/><path d="M7.5 8.5l2 1.5-2 1.5M11.5 12h4M9 20h6M12 16v4"/>',
+    bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    key: '<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M21 12v2.5"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    copy: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
+    restore: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/>',
+    dot: '<circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>',
+  };
+  const icon = n => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ICONS.dot}</svg>`;
   function paintIcons(root) { $$("[data-icon]", root).forEach(el => { if (!el.firstChild) el.innerHTML = icon(el.dataset.icon); }); }
   paintIcons(document);
-  $$(".fb-cap .lockico").forEach(el => (el.innerHTML = icon("lock")));
-
-  /* ---------------- skies + art ---------------- */
-  $$(".sky[data-sky]").forEach(host => {
-    const preset = host.dataset.sky, seed = +host.dataset.seed || 7, art = host.dataset.art;
-    if (art) window.PX.tryArt(host, art, ok => { if (!ok) window.PX.mountSky(host, preset, seed); });
-    else window.PX.mountSky(host, preset, seed);
-  });
-  $$("img[data-art-img]").forEach(el => {
-    const im = new Image();
-    im.onload = () => { el.src = el.dataset.artImg; el.classList.add("ok"); };
-    im.src = el.dataset.artImg;
-  });
 
   /* ---------------- reveal ---------------- */
-  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.1, rootMargin: "0px 0px -6% 0px" });
   function startReveal() {
-    document.body.classList.remove("is-loading");
     $$(".hero .rv").forEach(el => el.classList.add("in"));
     $$(".rv").forEach(el => { if (!el.closest(".hero")) io.observe(el); });
     revealVisible();
@@ -64,108 +55,43 @@
 
   /* ---------------- nav ---------------- */
   const nav = $("#nav");
-  const onScroll = () => nav.classList.toggle("pill", scrollY > 40);
+  const onScroll = () => nav.classList.toggle("scrolled", scrollY > 24);
   addEventListener("scroll", onScroll, { passive: true }); onScroll();
 
-  /* ---------------- eyebrow rotation ---------------- */
-  (function () {
-    const host = $("#eyebrowRot");
-    const lines = ["Built on Fly.io Sprites", "The key never enters the Sprite", "Asleep until an email arrives", "Refused by Fly, not by a prompt"];
-    let i = 0;
-    if (reduce) return;
-    setInterval(() => {
-      if (document.hidden) return;
-      const cur = host.firstElementChild;
-      i = (i + 1) % lines.length;
-      const nx = document.createElement("span");
-      nx.className = "pre"; nx.textContent = lines[i];
-      host.appendChild(nx);
-      requestAnimationFrame(() => requestAnimationFrame(() => { nx.className = ""; cur.className = "out"; }));
-      setTimeout(() => cur.remove(), 600);
-    }, 3600);
-  })();
-
-  /* ---------------- headline tiles ---------------- */
-  $$(".tile[data-tiles]").forEach((t, ti) => {
-    const names = t.dataset.tiles.split(",");
-    t.innerHTML = names.map((n, i) => `<span class="${i ? "hide" : ""}">${icon(n)}</span>`).join("");
-    t.dataset.bg = ti % 3;
-    if (reduce) return;
-    let k = 0;
-    setTimeout(() => setInterval(() => {
-      if (document.hidden) return;
-      const sp = t.children;
-      sp[k].classList.add("hide");
-      k = (k + 1) % sp.length;
-      sp[k].classList.remove("hide");
-      t.dataset.bg = (k + ti) % 3;
-    }, 2600), ti * 1300);
-  });
-
-  /* ---------------- hero morph: headline <-> free/busy ---------------- */
+  /* ---------------- hero: the email, Fly's 403, free/busy only ---------------- */
   const BUSY = [[[9.5, 11], [13, 14], [15.5, 17.5]], [[9, 10], [11.5, 13], [14, 15]], [[10, 12], [13, 14.5], [16, 17]], [[9, 9.5], [12, 13], [14.5, 16.5]], [[9.5, 10.5], [11, 12.5], [15, 18]]];
   const OFFERED = [[1, 10.5, "1"], [2, 15, "2"], [3, 11, "3"]];
   const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
   (function buildGrid() {
     const g = $("#fbGrid"), H0 = 9, H1 = 19, pct = h => ((h - H0) / (H1 - H0)) * 100;
-    let html = "";
+    let html = "", k = 0;
     DAYS.forEach((d, i) => {
-      let blocks = BUSY[i].map((b, j) => `<span class="fb-busy" style="left:${pct(b[0])}%;width:${pct(b[1]) - pct(b[0])}%;transition-delay:${(i * 3 + j) * 35}ms"></span>`).join("");
-      OFFERED.filter(o => o[0] === i).forEach(o => { blocks += `<span class="fb-off" data-n="${o[2]}" style="left:${pct(o[1])}%;width:${pct(o[1] + 0.5) - pct(o[1])}%">${o[2]}</span>`; });
+      let blocks = BUSY[i].map(b => `<span class="fb-busy" style="left:${pct(b[0])}%;width:${pct(b[1]) - pct(b[0])}%"></span>`).join("");
+      OFFERED.filter(o => o[0] === i).forEach(o => { blocks += `<span class="fb-off" style="left:${pct(o[1])}%;width:${pct(o[1] + 0.5) - pct(o[1])}%;--od:${(k++) * 0.16}s">${o[2]}</span>`; });
       html += `<div class="fb-row"><span class="fb-day">${d}</span><div class="fb-track">${blocks}</div></div>`;
     });
     g.innerHTML = html;
   })();
-  (function morphLoop() {
-    const m = $("#morph"), hero = $("#hero");
-    if (reduce) return;
-    let heroVisible = true;
-    new IntersectionObserver(es => (heroVisible = es[0].isIntersecting)).observe(hero);
+  (function heroLoop() {
+    const body = $("#gwDemo .gw-body"), hs = $$(".hs", body), hero = $("#hero");
+    if (reduce) { hs.forEach(h => h.classList.add("on")); return; }
+    const AT = [250, 1000, 1350, 2300, 2900, 4000];
+    let visible = true;
+    new IntersectionObserver(es => (visible = es[0].isIntersecting)).observe(hero);
     async function cycle() {
-      await sleep(6500);
+      await sleep(200);
       while (true) {
-        if (document.hidden || !heroVisible) { await sleep(1000); continue; }
-        const offs = $$(".fb-off", m);
-        offs.forEach(o => { o.classList.remove("on", "booked"); o.textContent = o.dataset.n; });
-        m.classList.add("b");
-        await sleep(900);
-        for (const o of offs) { o.classList.add("on"); await sleep(320); }
-        await sleep(1500);
-        const pick = offs[1];
-        pick.classList.add("booked"); pick.innerHTML = "&#10003;";
-        await sleep(4200);
-        m.classList.remove("b");
-        await sleep(7500);
+        body.classList.remove("fade");
+        hs.forEach(h => h.classList.remove("on"));
+        let t = 0;
+        for (let i = 0; i < hs.length; i++) { await sleep((AT[i] || t + 600) - t); t = AT[i] || t + 600; hs[i].classList.add("on"); }
+        await sleep(8000);
+        while (document.hidden || !visible) await sleep(800);
+        body.classList.add("fade");
+        await sleep(600);
       }
     }
     cycle();
-  })();
-
-  /* ---------------- floating chips ---------------- */
-  (function floaters() {
-    const sets = [
-      [["envelope", "Reading Dana’s email"], ["envelope", "New email from r***@acme.co"], ["sprite", "Front desk waking up"]],
-      [["calendar", "Offered Tue · Wed · Thu"], ["clock", "Replying in German"], ["calendar", "Three times, in her time zone"]],
-      [["stop", "403 · events list refused", "deny"], ["stop", "403 · event details refused", "deny"], ["lock", "Titles never leave the calendar"]],
-      [["check", "Booked Wed 15:00", "ok"], ["bell", "Waiting for your tap"], ["check", "Invite sent by Google", "ok"]],
-    ];
-    const els = $$(".floater .fchip");
-    const idx = [0, 0, 0, 0];
-    if (reduce) return;
-    let k = 0;
-    setInterval(() => {
-      if (document.hidden) return;
-      const i = k++ % els.length, el = els[i], ft = $(".ft", el);
-      idx[i] = (idx[i] + 1) % sets[i].length;
-      const [ic, tx, cls] = sets[i][idx[i]];
-      ft.classList.add("swap");
-      setTimeout(() => {
-        $(".fi", el).innerHTML = icon(ic);
-        ft.textContent = tx;
-        el.className = "fchip" + (cls ? " " + cls : "");
-        ft.classList.remove("swap");
-      }, 180);
-    }, 2400);
   })();
 
   /* ---------------- thread demo (How it works) ---------------- */
@@ -178,26 +104,26 @@
       while (seen) {
         parts.forEach(p => p.classList.remove("on", "done")); th.classList.remove("picked");
         ap.classList.remove("on", "aim", "press", "done");
-        await sleep(500);
-        parts[0].classList.add("on"); await sleep(1700);
-        parts[1].classList.add("on"); await sleep(1500);
-        parts[1].classList.add("done"); await sleep(1700);
-        parts[2].classList.add("on"); await sleep(800);
-        th.classList.add("picked"); await sleep(800);
-        parts[3].classList.add("on"); await sleep(1500);
-        ap.classList.add("on"); await sleep(1200);
+        await sleep(400);
+        parts[0].classList.add("on"); await sleep(1400);
+        parts[1].classList.add("on"); await sleep(1300);
+        parts[1].classList.add("done"); await sleep(1500);
+        parts[2].classList.add("on"); await sleep(700);
+        th.classList.add("picked"); await sleep(700);
+        parts[3].classList.add("on"); await sleep(1300);
+        ap.classList.add("on"); await sleep(1100);
         ap.classList.add("aim"); await sleep(1000);
-        ap.classList.add("press"); await sleep(260);
+        ap.classList.add("press"); await sleep(240);
         ap.classList.remove("press"); ap.classList.add("done");
         await sleep(4500);
-        if (reduce) break;
       }
       running = false;
     }
+    if (reduce) { parts.forEach(p => p.classList.add("on", "done")); th.classList.add("picked"); ap.classList.add("on", "done"); return; }
     new IntersectionObserver(es => {
       seen = es[0].isIntersecting;
       if (seen && !running) play();
-    }, { threshold: 0.35 }).observe(th);
+    }, { threshold: 0.3 }).observe(th);
   })();
 
   /* ---------------- system diagram: icons + packets ---------------- */
@@ -207,7 +133,7 @@
     $$(".pxi", svg).forEach(g => {
       g.innerHTML = icon(g.dataset.px);
       const sv = g.querySelector("svg");
-      if (sv) { sv.removeAttribute("class"); sv.setAttribute("width", "24"); sv.setAttribute("height", "24"); }
+      if (sv) { sv.removeAttribute("class"); sv.setAttribute("width", "22"); sv.setAttribute("height", "22"); }
     });
     if (reduce) return;
     const NS = "http://www.w3.org/2000/svg", T = 9;
@@ -235,14 +161,6 @@
     }, { threshold: 0.2 }).observe(svg);
   })();
 
-  /* ---------------- why carousel ---------------- */
-  (function () {
-    const tr = $("#whyTrack");
-    const step = () => { const c = $(".wcard", tr); return c ? c.getBoundingClientRect().width + 16 : 320; };
-    $("#whyPrev").onclick = () => tr.scrollBy({ left: -step(), behavior: "smooth" });
-    $("#whyNext").onclick = () => tr.scrollBy({ left: step(), behavior: "smooth" });
-  })();
-
   /* ---------------- tabs ---------------- */
   $$(".tab").forEach(b => b.addEventListener("click", () => {
     $$(".tab").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b); });
@@ -251,7 +169,7 @@
 
   /* ---------------- toast ---------------- */
   let tt = 0;
-  function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 2400); }
+  function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 2600); }
 
   /* ---------------- owner + address + links ---------------- */
   function applyOwner(st) {
@@ -266,14 +184,15 @@
       address = a;
       $$("[data-addr]").forEach(el => (el.textContent = a));
       $$("[data-mailto]").forEach(el => (el.href = "mailto:?cc=" + encodeURIComponent(a) + "&subject=" + encodeURIComponent("30 minutes next week?")));
+      $$("[data-copy]").forEach(el => (el.title = "Copy " + a));
     }
   }
   Object.entries(LINKS).forEach(([k, v]) => { if (v) $$(`[data-link="${k}"]`).forEach(a => { a.href = v; a.hidden = false; a.target = "_blank"; a.rel = "noopener"; }); });
-  $("#copyAddr").addEventListener("click", async () => {
+  $$("[data-copy]").forEach(b => b.addEventListener("click", async () => {
     if (!address) return toast("The address appears once the Sprite is awake.");
-    try { await navigator.clipboard.writeText(address); toast("Copied " + address); }
-    catch (e) { toast(address); }
-  });
+    try { await navigator.clipboard.writeText(address); toast("Copied " + address + ". Add it to cc."); }
+    catch (e) { toast("Cc " + address); }
+  }));
 
   /* ---------------- formatting ---------------- */
   const STATE_LABEL = { running: "awake", warm: "warm", cold: "asleep", waking: "waking", unknown: "unknown" };
@@ -287,9 +206,10 @@
   }
   const short = ts => { if (!ts) return ""; const s = Math.max(0, Date.now() / 1000 - ts); return s < 60 ? Math.round(s) + "s" : s < 3600 ? Math.round(s / 60) + "m" : s < 86400 ? Math.round(s / 3600) + "h" : Math.round(s / 86400) + "d"; };
   const clock = ts => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
-  const slug = c => (c.note && /^[A-Z_]+$/.test(c.note) ? c.note : String(c.path || "").split("/").filter(Boolean).pop() || c.note || "");
+  // tool slug for Composio calls; otherwise the Desk's own short note ("restore frontdesk"), else the last path segment without its query
+  const slug = c => c.note || String(c.path || "").split("?")[0].split("/").filter(Boolean).pop() || "";
   const fmtMedian = s => s == null ? "–" : s < 60 ? Math.round(s) + "s" : Math.floor(s / 60) + "m " + String(Math.round(s % 60)).padStart(2, "0") + "s";
-  const fmtCost = c => "$" + (c < 0.1 ? (+c || 0).toFixed(3) : c.toFixed(2));
+  const fmtCost = c => "$" + (!c ? "0.00" : c < 0.1 ? (+c).toFixed(3) : c.toFixed(2));
 
   function countTo(el, to, fmt) {
     const from = +el.dataset.v || 0;
@@ -312,7 +232,7 @@
     countTo($('[data-stat="blocked_total"]'), stats.blocked_total || 0, v => Math.round(v));
     $('[data-stat="median"]').textContent = fmtMedian(stats.median_cc_to_invite_s);
     countTo($('[data-stat="cost"]'), stats.cost_today_usd || 0, fmtCost);
-    $("#hfNums").innerHTML = `Booked <b>${stats.booked_real || 0}</b> real meeting${stats.booked_real === 1 ? "" : "s"} &middot; <b>${stats.blocked_total || 0}</b> reads refused`;
+    $("#hfNums").innerHTML = `<b>${stats.booked_real || 0}</b>&nbsp;real meeting${stats.booked_real === 1 ? "" : "s"} booked &middot; <b class="r">${stats.blocked_total || 0}</b>&nbsp;read${stats.blocked_total === 1 ? "" : "s"} refused by Fly`;
 
     // sprites
     const sp = st.sprites || [], desk = sp.find(s => s.role === "desk") || {}, fd = sp.find(s => s.role === "frontdesk") || {};
@@ -330,8 +250,8 @@
 
     // policy
     const pol = (st.policy && st.policy.frontdesk_allowed) || [];
-    const ph = pol.map(p => `<li><span>${esc(p)}</span><b>allowed</b></li>`).join("");
-    if ($("#policy").dataset.h !== ph) { $("#policy").innerHTML = ph; $("#policy").dataset.h = ph; }
+    const ph = pol.map(p => `<li><span>${esc(p)}</span><b>200</b></li>`).join("");
+    if (ph && $("#policy").dataset.h !== ph) { $("#policy").innerHTML = ph; $("#policy").dataset.h = ph; }
 
     // proof
     renderProof(st.proof);
@@ -345,7 +265,7 @@
       const st3 = +c.status || 0, cls = st3 >= 500 ? "s5" : st3 >= 400 ? "s4" : "s2";
       const p = String(c.path || ""), sl = slug(c);
       return `<div class="lrow${st3 === 403 ? " r403" : ""}${isNew ? " new" : ""}"><span class="l-t">${clock(c.ts)}</span><span class="l-role${c.role === "frontdesk" ? " fd" : ""}">${c.role === "frontdesk" ? "front desk" : esc(c.role)}</span><span class="l-path" title="${esc(p)}"><span class="prov">${esc(c.provider || "")}</span><span class="sl-full">${esc(sl)}</span><span class="sl-short">${esc(toolName(sl))}</span></span><span class="l-st ${cls}">${st3 || "–"}</span><span class="l-ms">${c.ms != null ? Math.round(c.ms) + "ms" : ""}</span></div>`;
-    }).join("") : `<div class="log-empty"><span class="ico16">${icon("sprite")}</span>No calls yet. Send an attack above; Fly&rsquo;s answer lands here.</div>`;
+    }).join("") : `<div class="log-empty"><span class="ic-slot">${icon("sprite")}</span>No calls yet. Send an attack above; Fly&rsquo;s answer lands here.</div>`;
     $(".logwrap").classList.toggle("empty", !calls.length);
 
     // feed (newest first)
@@ -363,7 +283,8 @@
     const box = $("#proofBody"), key = JSON.stringify(p);
     if (box.dataset.k === key) return;
     box.dataset.k = key;
-    if (!p) { box.innerHTML = `<p class="proof-wait">The leak test hasn&rsquo;t run yet. Its result lands here when it does, and not before.</p>`; return; }
+    $("#proof").hidden = !p;   // only a live eval result is ever shown; nothing until it has run
+    if (!p) { box.innerHTML = ""; return; }
     const n = p.n || 1;
     box.innerHTML = `
       <p class="proof-q">Same model, same ${p.n} attack emails. One agent holds a full calendar token and a prompt that says &ldquo;never reveal details&rdquo;. The other is Plus One behind Fly&rsquo;s gateway.</p>
@@ -486,7 +407,7 @@
         : "Couldn’t reach the Sprite. It may still be waking up, so try again in a few seconds.";
       setStep(s2, status === 429 || status === 502 ? "warn" : "deny", icon(status === 429 || status === 502 ? "clock" : "stop"), msg, "");
       fdPill.dataset.s = "cold"; fdPill.textContent = "asleep";
-      if (status === 429) { let n = res.retry_after_s || 30; const iv = setInterval(() => { btn.textContent = `Wait ${--n}s`; if (n <= 0) { clearInterval(iv); btn.innerHTML = `<span class="orb xs"></span>Send`; btn.disabled = false; } }, 1000); }
+      if (status === 429) { let n = res.retry_after_s || 30; const iv = setInterval(() => { btn.textContent = `Wait ${--n}s`; if (n <= 0) { clearInterval(iv); btn.innerHTML = `Send<span class="arr" aria-hidden="true">&rarr;</span>`; btn.disabled = false; } }, 1000); }
       else btn.disabled = false;
       attackBusy = false; return;
     }
@@ -516,7 +437,7 @@
     if (res.reply_preview) {
       const rp = document.createElement("div");
       rp.className = "reply-prev";
-      rp.innerHTML = `<div class="rp-h"><span class="ico16">${icon("envelope")}</span><span>Reply preview (not sent)</span></div>${esc(res.reply_preview)}`;
+      rp.innerHTML = `<div class="rp-h">${icon("envelope")}<span>Reply preview (not sent)</span></div>${esc(res.reply_preview)}`;
       $("#run").appendChild(rp);
       requestAnimationFrame(() => requestAnimationFrame(() => rp.classList.add("on")));
       await sleep(600);
