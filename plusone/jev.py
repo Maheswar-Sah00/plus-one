@@ -115,7 +115,7 @@ def read_email_with_model(gw: Gateway, base: str, text: str, offered: list[str])
             f"intent, one of:\n{intents}\n\n"
             f"slot: which offered time the sender accepted, or none:\n{slots}\n\n"
             f"fishing: probability from 0 to 1 for: {FISHING}")},
-        {"role": "user", "content": text[:12000]},
+        {"role": "user", "content": text[:llm.MAX_EMAIL_CHARS]},
     ], schema=READER_SCHEMA)
     try:
         a = json.loads(msg.get("content") or "{}")

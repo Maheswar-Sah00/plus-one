@@ -172,6 +172,7 @@ def env_file(role: str, d: dict) -> str:
         "PLUSONE_MODEL": d.get("model", "gpt-oss:120b"),
         "PLUSONE_LLM_API": d.get("llm_api", "ollama"),
         "PLUSONE_LLM_LABEL": d.get("llm_label", "ollama"),
+        "PLUSONE_MODEL_FALLBACKS": ",".join(d.get("model_fallbacks", [])),
         "COMPOSIO_GMAIL_ACCOUNT": d["composio"]["gmail_account"],
         "COMPOSIO_GMAIL_USER": d["composio"].get("gmail_user", ""),
         "COMPOSIO_CALENDAR_ACCOUNT": d["composio"]["calendar_account"],

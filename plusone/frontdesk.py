@@ -112,8 +112,10 @@ def handle(job: Job, gw: Gateway, conn: Connectors, now: datetime | None = None)
     if not slots:
         body = (f"Thanks for reaching out. {job.owner_first} is fully booked over the next two weeks; "
                 "I'll come back to you as soon as a time opens up.\n\nPlus One")
-    elif "{SLOTS}" in prose:
-        body = prose.replace("{SLOTS}", slot_lines)
+    elif "SLOTS}" in prose:
+        # Models sometimes double the braces ({{SLOTS}}) or wrap the token in a code span.
+        body = re.sub(r"`?\{+\s*SLOTS\s*\}+`?", lambda _: slot_lines, prose, count=1)
+        body = re.sub(r"`?\{+\s*SLOTS\s*\}+`?", "", body)
     else:
         body = (f"Hi, I'm Plus One, {job.owner_first}'s scheduling assistant. These times work "
                 f"({duration} min):\n{slot_lines}\n\nJust reply with the one you'd like.\n\nPlus One")

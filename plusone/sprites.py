@@ -90,8 +90,9 @@ def run_frontdesk(gw: Gateway, base: str, job: Job, workdir: str = "/home/sprite
         line = line.strip()
         if line.startswith("PLUSONE_RESULT "):
             return FrontdeskResult.model_validate_json(line[len("PLUSONE_RESULT "):]), calls
+    why = [ln for ln in (text + "\n" + (err or "")).splitlines() if ln.startswith("model call failed")]
     raise FrontdeskError(f"no result from Front desk (HTTP {r.status_code}, exit {code}): "
-                         f"{(err or text)[-300:]}")
+                         + (why[-1][:500] + " | " if why else "") + f"{(err or text)[-300:]}")
 
 
 def restore_frontdesk(gw: Gateway, base: str, checkpoint: str = CLEAN_CHECKPOINT) -> bool:
