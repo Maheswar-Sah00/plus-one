@@ -3,7 +3,7 @@
 (function () {
   "use strict";
 
-  const LINKS = { repo: "https://github.com/Maheswar-Sah00/plus-one", video: "" }; // video: fill in once uploaded
+  const LINKS = { repo: "https://github.com/Maheswar-Sah00/plus-one", video: "https://youtu.be/Sba8WQyRIGM" };
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

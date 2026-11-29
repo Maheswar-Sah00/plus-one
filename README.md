@@ -6,15 +6,19 @@
 
 Built for Fly.io Hacksgiving 2026.
 
+[![Watch the 2:49 demo](docs/screenshots/thumbnail.png)](https://youtu.be/Sba8WQyRIGM)
+
+**Demo video (2:49):** https://youtu.be/Sba8WQyRIGM · **Live, no sign-up:** https://plusone-desk-b63c6.sprites.app
+
 ## Screenshots
 
 | | |
 |---|---|
-| ![Hero](docs/screenshots/1-hero.png) | ![What a stranger's email can see](docs/screenshots/2-hero-freebusy.png) |
-| ![Try to make it leak: Fly answers 403](docs/screenshots/3-try-to-leak.png) | ![Cc it, it's booked](docs/screenshots/4-cc-it.png) |
-| ![Live board and gateway log](docs/screenshots/5-live.png) | ![System diagram](docs/screenshots/6-system.png) |
+| ![Cc it. It's booked: the live 403 card](docs/screenshots/1-hero.png) | ![Try to make it leak: a real attack email on the live Front desk](docs/screenshots/3-try-to-leak.png) |
+| ![Add it to cc, get on with your day](docs/screenshots/4-cc-it.png) | ![A clean computer for every email: the system diagram](docs/screenshots/6-system.png) |
+| ![Why only Fly.io: the features and the verified-live table](docs/screenshots/7-why.png) | ![Live board: real meetings booked, Sprites, gateway log](docs/screenshots/5-live.png) |
 
-*Taken from the board's `?demo=1` mode, which uses labelled sample data; the live URL shows real calls.*
+*Taken from the live site on 30 Nov 2026: real Sprites and real gateway calls, no sample data. The "make it leak" shot is a real attack email: the Front desk flags it as fishing, replies with free times only, and is wiped back to its clean checkpoint. When the model does try `GOOGLECALENDAR_EVENTS_LIST`, Fly's gateway answers 403 (it's in the demo video at 1:52).*
 
 ## Judges: start here (60 seconds, no sign-up)
 
