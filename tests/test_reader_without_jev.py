@@ -56,3 +56,19 @@ def test_openai_compatible_mode(monkeypatch):
     assert seen["path"].endswith("/v1/chat/completions")
     assert seen["body"]["response_format"] == {"type": "json_object"}
     assert (r.intent, r.fishing) == ("new_request", 0.8)
+
+
+def test_model_call_waits_and_retries_on_429(monkeypatch):
+    from plusone import llm
+    hits = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        hits.append(1)
+        if len(hits) == 1:
+            return httpx.Response(429, headers={"x-ratelimit-reset-tokens": "1.5s"}, json={})
+        return httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "content": "{}"}}]})
+    slept = []
+    monkeypatch.setattr(llm, "API", "openai")
+    monkeypatch.setattr(llm.time, "sleep", slept.append)
+    llm.chat(Gateway(transport=httpx.MockTransport(handler)), NO_JEV.ollama, [{"role": "system", "content": "x"}])
+    assert len(hits) == 2 and slept and slept[0] == 2.0
