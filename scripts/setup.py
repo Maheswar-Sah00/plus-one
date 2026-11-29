@@ -163,21 +163,33 @@ def _desk_token() -> str:
         return ""
 
 
+def llm_choice(d: dict) -> dict:
+    """The model provider in use: deploy.json "llm_provider" picks one of "llm_providers"
+    (Groq through a Custom API connector, or Ollama Cloud through Fly's native Ollama
+    connector). Older deploy.json files without them keep their flat model settings."""
+    provs = d.get("llm_providers") or {}
+    if provs:
+        return provs[d.get("llm_provider", next(iter(provs)))]
+    return {"connector": "ollama", "api": d.get("llm_api", "ollama"), "model": d.get("model", "gpt-oss:120b"),
+            "label": d.get("llm_label", "ollama"), "fallbacks": d.get("model_fallbacks", [])}
+
+
 def env_file(role: str, d: dict) -> str:
     conn = d["connectors"]
+    llm = llm_choice(d)
     g = lambda k: f"{GATEWAY}/{conn[k]['provider']}/{conn[k]['id']}" if conn.get(k) else ""  # noqa: E731
     lines = {
         "PLUSONE_ROLE": role,
         "PLUSONE_RULES": json.dumps(d["rules"]),
-        "PLUSONE_MODEL": d.get("model", "gpt-oss:120b"),
-        "PLUSONE_LLM_API": d.get("llm_api", "ollama"),
-        "PLUSONE_LLM_LABEL": d.get("llm_label", "ollama"),
-        "PLUSONE_MODEL_FALLBACKS": ",".join(d.get("model_fallbacks", [])),
+        "PLUSONE_MODEL": llm["model"],
+        "PLUSONE_LLM_API": llm["api"],
+        "PLUSONE_LLM_LABEL": llm["label"],
+        "PLUSONE_MODEL_FALLBACKS": ",".join(llm.get("fallbacks", [])),
         "COMPOSIO_GMAIL_ACCOUNT": d["composio"]["gmail_account"],
         "COMPOSIO_GMAIL_USER": d["composio"].get("gmail_user", ""),
         "COMPOSIO_CALENDAR_ACCOUNT": d["composio"]["calendar_account"],
         "COMPOSIO_CALENDAR_USER": d["composio"].get("calendar_user", ""),
-        "CONN_OLLAMA": g("ollama"),
+        "CONN_OLLAMA": g(llm["connector"]),
         "CONN_JEV": g("jev"),
         "CONN_COMPOSIO": g("composio_desk" if role == "desk" else "composio_frontdesk"),
     }
@@ -260,6 +272,7 @@ def cmd_policies(c):
             f"/v1/sprites/{FRONT}/checkpoints/*/restore", f"/v1/sprites/{FRONT}"]},
         "jev": {"name_prefix": "plusone-"},
         "ollama": {"name_prefix": "plusone-"},
+        "ollama_native": {"name_prefix": "plusone-"},
         "box": {"name_prefix": DESK},
         "pinecone": {"name_prefix": DESK},
         "telegram": {"name_prefix": DESK},
@@ -365,6 +378,43 @@ def cmd_pull_proof(c):
             out.write(text)
         print("wrote eval/proof/" + f)
     print("Commit eval/proof/, then run deploy so the Desk shows it.")
+
+
+import shlex  # noqa: E402
+
+
+def cmd_model(c):
+    """Show or switch the model provider, then redeploy so every Sprite uses it.
+    python scripts/setup.py model            # which provider is live, and does each answer?
+    python scripts/setup.py model ollama     # switch to Ollama Cloud (Fly's Ollama connector)
+    python scripts/setup.py model groq       # switch back to Groq"""
+    d = cfg()
+    provs = d.get("llm_providers") or {}
+    want = sys.argv[2] if len(sys.argv) > 2 else ""
+    if want:
+        if want not in provs:
+            sys.exit(f"unknown provider {want!r}; deploy.json has: {', '.join(provs)}")
+        d["llm_provider"] = want
+        with open(CFG_PATH, "w", encoding="utf-8") as f:
+            json.dump(d, f, indent=2)
+        cmd_deploy(c)
+    live = d.get("llm_provider")
+    for name, p in provs.items():
+        conn = d["connectors"].get(p["connector"])
+        if not conn:
+            print(f"{name:<8} no connector in deploy.json"); continue
+        base = f"{GATEWAY}/{conn['provider']}/{conn['id']}"
+        path, body = (("/api/chat", {"model": p["model"], "stream": False, "messages": [{"role": "user", "content": "Say ok"}]})
+                      if p["api"] == "ollama" else
+                      ("/v1/chat/completions", {"model": p["model"], "max_tokens": 5, "messages": [{"role": "user", "content": "Say ok"}]}))
+        py = "\n".join([
+            "import json,urllib.request as u",
+            f"q=u.Request({base + path!r},data=json.dumps({body!r}).encode(),headers={{'Content-Type':'application/json','User-Agent':'plusone-check/1'}})",
+            "try:",
+            " r=u.urlopen(q,timeout=60); print(r.status)",
+            "except u.HTTPError as e: print(e.code, e.read()[:120].decode('utf-8','replace'))"])
+        out = exec_(c, DESK, f"/.sprite/bin/python3 -c {shlex.quote(py)}")
+        print(f"{name:<8} {'LIVE ' if name == live else '     '} {p['model']:<22} via {conn['provider']} connector -> {out.strip()[:140]}")
 
 
 def cmd_status(c):

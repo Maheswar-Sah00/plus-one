@@ -107,7 +107,9 @@ Real use (29–30 Nov): **5 meetings booked from real email threads** with frien
 
 ## Built with
 
-Fly.io Sprites (connectors with path rules, checkpoints, egress policy, sleep and wake) · Composio (Gmail and Google Calendar) · Groq (`gpt-oss-120b`) · Telegram. Each is reached through a Fly Custom API connector; the Desk calls the Sprites API with its own scoped token.
+Fly.io Sprites (connectors with path rules, checkpoints, egress policy, sleep and wake) · Composio (Gmail and Google Calendar) · Groq (`gpt-oss-120b`, live) · Telegram. Each is reached through a Fly Custom API connector; the Desk calls the Sprites API with its own scoped token.
+
+**Ollama, one command away.** Fly's native Ollama connector is wired in and scoped to the Plus One Sprites like every other connector. `python scripts/setup.py model` checks both providers from the Desk; `python scripts/setup.py model ollama` switches every Sprite to `gpt-oss:120b` on Ollama Cloud (it needs Ollama Cloud usage credits on the connected account), and `model groq` switches back. The live demo runs on Groq.
 
 ## Run it yourself
 

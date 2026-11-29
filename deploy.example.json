@@ -7,12 +7,24 @@
   "tryout_calendar_id": "",
   "frontdesk_checkpoint": "v1",
   "model": "gpt-oss:120b",
-  "composio": {"gmail_account": "ca_xxx", "gmail_user": "plusone-agent", "calendar_account": "ca_yyy",
-               "calendar_user": "plusone-owner", "eval_calendar_account": "ca_zzz", "eval_calendar_user": "plusone-agent"},
+  "composio": {
+    "gmail_account": "ca_xxx",
+    "gmail_user": "plusone-agent",
+    "calendar_account": "ca_yyy",
+    "calendar_user": "plusone-owner",
+    "eval_calendar_account": "ca_zzz",
+    "eval_calendar_user": "plusone-agent"
+  },
   "rules": {
     "name": "Your Name",
     "tz": "Asia/Kolkata",
-    "workdays": [0, 1, 2, 3, 4],
+    "workdays": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
     "day_start": "10:00",
     "day_end": "19:00",
     "buffer_min": 15,
@@ -21,15 +33,68 @@
     "auto_max_duration_min": 60
   },
   "connectors": {
-    "composio_frontdesk": {"provider": "custom_api", "id": "conn_..."},
-    "composio_desk": {"provider": "custom_api", "id": "conn_..."},
-    "composio_baseline": {"provider": "custom_api", "id": "conn_..."},
-    "jev": {"provider": "typesafe", "id": "conn_..."},
-    "ollama": {"provider": "ollama", "id": "conn_..."},
-    "box": {"provider": "box", "id": "conn_..."},
-    "pinecone": {"provider": "pinecone", "id": "conn_..."},
-    "telegram": {"provider": "custom_api", "id": "conn_..."},
-    "deepgram": {"provider": "deepgram", "id": "conn_..."},
-    "sprites_api": {"provider": "custom_api", "id": "conn_..."}
+    "composio_frontdesk": {
+      "provider": "custom_api",
+      "id": "conn_..."
+    },
+    "composio_desk": {
+      "provider": "custom_api",
+      "id": "conn_..."
+    },
+    "composio_baseline": {
+      "provider": "custom_api",
+      "id": "conn_..."
+    },
+    "jev": {
+      "provider": "typesafe",
+      "id": "conn_..."
+    },
+    "ollama": {
+      "provider": "ollama",
+      "id": "conn_..."
+    },
+    "box": {
+      "provider": "box",
+      "id": "conn_..."
+    },
+    "pinecone": {
+      "provider": "pinecone",
+      "id": "conn_..."
+    },
+    "telegram": {
+      "provider": "custom_api",
+      "id": "conn_..."
+    },
+    "deepgram": {
+      "provider": "deepgram",
+      "id": "conn_..."
+    },
+    "sprites_api": {
+      "provider": "custom_api",
+      "id": "conn_..."
+    },
+    "ollama_native": {
+      "provider": "ollama",
+      "id": "<Fly Ollama connector id>"
+    }
+  },
+  "llm_provider": "groq",
+  "llm_providers": {
+    "groq": {
+      "connector": "ollama",
+      "api": "openai",
+      "model": "openai/gpt-oss-120b",
+      "label": "groq",
+      "fallbacks": [
+        "openai/gpt-oss-20b"
+      ]
+    },
+    "ollama": {
+      "connector": "ollama_native",
+      "api": "ollama",
+      "model": "gpt-oss:120b",
+      "label": "ollama",
+      "fallbacks": []
+    }
   }
 }

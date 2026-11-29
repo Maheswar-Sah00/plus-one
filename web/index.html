@@ -318,7 +318,7 @@
         <li class="sm-edge calls"><span class="g"><code>FREE_BUSY_QUERY</code> 200</span><span class="r"><span class="mk-n">1</span><code>EVENTS_LIST</code> <b>403</b></span></li>
         <li class="sm-node gw"><span class="mk-n">3</span><span class="ic-slot" data-icon="key"></span><div><b>Fly.io connector gateway</b><span>Holds the app keys.</span></div></li>
         <li class="sm-edge"><span>allowed calls only</span></li>
-        <li class="sm-node svcs"><div><b>Composio &middot; Groq &middot; Telegram &middot; Sprites API</b></div></li>
+        <li class="sm-node svcs"><div><b>Composio &middot; Groq (Ollama ready) &middot; Telegram &middot; Sprites API</b></div></li>
       </ol>
 
       <ol class="sys-caps">
@@ -359,7 +359,7 @@
         <span class="ftag">Connectors</span>
         <p class="fnum">0<small>keys on the Front desk</small></p>
         <h3>The keys never enter the Sprite that reads email.</h3>
-        <p>Gmail, Calendar, Groq and Telegram all go through <code>api.sprites.dev/v1/gateway</code>. Only the Desk holds one Sprites token, scoped to the Front desk.</p>
+        <p>Gmail, Calendar, Groq and Telegram all go through <code>api.sprites.dev/v1/gateway</code>. The model connector is swappable: Fly&rsquo;s native <b>Ollama</b> connector is wired in under the same rules, one command away. Only the Desk holds one Sprites token, scoped to the Front desk.</p>
       </article>
       <article class="fcard" id="f-ckpt">
         <span class="ftag">Checkpoints &amp; restore</span>
