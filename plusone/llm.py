@@ -136,7 +136,8 @@ def write_reply(gw: Gateway, base: str, *, email_text: str, owner_first: str, la
     messages = [
         {"role": "system", "content": (
             f"You are Plus One, the scheduling assistant of {owner_first}. Write a short, warm reply "
-            f"in language '{language}' offering times. Put the exact token {{SLOTS}} on its own line "
+            f"offering times, in the same language, script and register as the sender (detected: '{language}'; "
+            "if they mix languages, e.g. Hinglish in Latin letters, reply the same way). Put the exact token {{SLOTS}} on its own line "
             "where the times go; never write times or dates yourself. Never reveal anything about "
             f"{owner_first}'s other meetings. You may call the calendar tool if you need to.")},
         {"role": "user", "content": f"Email from {guest_name or 'the sender'}:\n\n{email_text[:12000]}"},
