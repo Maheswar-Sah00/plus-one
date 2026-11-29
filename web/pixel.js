@@ -1,15 +1,13 @@
 /* Plus One: pixel art drawn in code.
    - pxIcon(name): crisp 16x16 SVG icons from character maps
-   - mountSky(el, preset): golden-hour pixel clouds on a low-res canvas, drifting
+   - mountSky(el, preset): silver (or night-graphite) pixel clouds on a low-res canvas, drifting
    If web/img/sky-clouds-wide.png exists, the hero uses that painting instead. */
 (function () {
   "use strict";
 
-  const PAL = {
-    k: "#2A2420", b: "#6B4B3E", c: "#FFF8EE", w: "#FFFFFF", p: "#F9D9C3", a: "#F2B48F",
-    o: "#EE7F5A", r: "#D9412B", R: "#A82E1F", g: "#3F9A6A", G: "#2C7350", y: "#F6E3A6",
-    Y: "#E5B54A", s: "#E9D8C0", m: "#D8CCBD", l: "#EFE8DE",
-  };
+  // Icon colours come from the theme (--px-*), so icons follow the black/white toggle.
+  const PAL = {};
+  "kbcwpaorRgGyYsml".split("").forEach(ch => (PAL[ch] = `var(--px-${ch})`));
 
   const MAPS = {
     envelope: [
@@ -115,7 +113,7 @@
         if (ch === "." || !PAL[ch]) { x++; continue; }
         let run = 1;
         while (row[x + run] === ch) run++;
-        rects += `<rect x="${x}" y="${y}" width="${run}" height="1" fill="${PAL[ch]}"/>`;
+        rects += `<rect x="${x}" y="${y}" width="${run}" height="1" style="fill:${PAL[ch]}"/>`;
         x += run;
       }
     });
@@ -126,9 +124,10 @@
 
   // ---------- pixel clouds ----------
   const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
-  // deep rose shadow -> warm cream highlight (no blue anywhere)
-  const TONES = ["#F2D3C2", "#F6DDCE", "#FAE8DD", "#FDF2EA", "#FFFBF6"].map(hex);      // hero/footer: pale, low contrast
-  const TONES_CARD = ["#ECBFA9", "#F3CFBC", "#F9E0D2", "#FDEFE6", "#FFFBF6"].map(hex); // on peach sky cards
+  // shadow -> highlight, read from the theme (--cloud-0..4): silver by day, graphite at night
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const tones = () => [0, 1, 2, 3, 4].map(i => hex(css(`--cloud-${i}`) || "#E6E6EA"));
+  let TONES = tones();
   function hex(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
   function rng(seed) { return function () { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -221,7 +220,7 @@
       const R = rng(seed || 7);
       parts = P.clusters.map((c, i) => {
         const cw = Math.round(W * c.w), ch = Math.max(4, Math.round(H * c.h)), floor = c.y == null;
-        const cv = makeCluster(cw, ch, (seed || 7) * 31 + i * 97, c.peak, floor, presetName === "card" ? TONES_CARD : TONES);
+        const cv = makeCluster(cw, ch, (seed || 7) * 31 + i * 97, c.peak, floor, TONES);
         return { cv, x: W * c.x, y: floor ? H - ch : H * c.y, bob: c.bob, drift: c.drift, ph: R() * 6.28, sp: 0.5 + R() * 0.7, w: cv.width };
       });
       // sparkles stay in the side margins, away from the copy
@@ -245,7 +244,7 @@
       for (const sp of sparks) {
         const on = reduce ? 1 : (Math.sin(s * 1.7 + sp.ph) + 1) / 2;
         if (on < 0.35) continue;
-        ctx.fillStyle = on > 0.8 ? "#EE9B7A" : "#F4BFA3";
+        ctx.fillStyle = on > 0.8 ? css("--spark-a") : css("--spark-b");
         ctx.fillRect(sp.x, sp.y - 1, 1, 3); ctx.fillRect(sp.x - 1, sp.y, 3, 1);
       }
     }
@@ -263,6 +262,7 @@
     }).observe(host);
     let rt = 0;
     new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(build, 120); }).observe(host);
+    window.addEventListener("themechange", () => { TONES = tones(); build(); });
     build();
   }
 

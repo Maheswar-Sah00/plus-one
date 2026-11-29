@@ -18,6 +18,16 @@
   let owner = "the owner";
   let address = "";
 
+  /* ---------------- theme: black (default) or white ---------------- */
+  const themeBtn = $("#themeTg");
+  if (themeBtn) themeBtn.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("plusone-theme", next); } catch (e) {}
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = next === "dark" ? "#050505" : "#F4F4F5";
+    window.dispatchEvent(new Event("themechange"));
+  });
+
   /* ---------------- icons ---------------- */
   function paintIcons(root) { $$("[data-icon]", root).forEach(el => { if (!el.firstChild) el.innerHTML = icon(el.dataset.icon); }); }
   paintIcons(document);
@@ -204,9 +214,9 @@
     const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); if (parent) parent.appendChild(e); return e; };
     const kt = v => Math.max(0, Math.min(1, v / T)).toFixed(4);
     const host = $("#packets", svg);
-    [["pIn", 0.2, 1.4, "#E8693F"], ["pExec", 1.6, 2.2, "#4A443C"], ["pRed", 2.5, 3.1, "#CF3B28"], ["pGreen", 3.4, 4.5, "#3A8F62"],
-     ["pTyped", 4.7, 5.3, "#3A8F62"], ["pPhone", 5.6, 6.4, "#4A443C"], ["pBook", 6.7, 7.6, "#3A8F62"]].forEach(([id, a, b, col]) => {
-      const c = mk("circle", { r: 5.5, fill: col, class: "pk", opacity: 0 }, host);
+    [["pIn", 0.2, 1.4, "var(--accent)"], ["pExec", 1.6, 2.2, "var(--ink-2)"], ["pRed", 2.5, 3.1, "var(--deny)"], ["pGreen", 3.4, 4.5, "var(--free)"],
+     ["pTyped", 4.7, 5.3, "var(--free)"], ["pPhone", 5.6, 6.4, "var(--ink-2)"], ["pBook", 6.7, 7.6, "var(--free)"]].forEach(([id, a, b, col]) => {
+      const c = mk("circle", { r: 5.5, style: `fill:${col}`, class: "pk", opacity: 0 }, host);
       const am = mk("animateMotion", { dur: T + "s", repeatCount: "indefinite", calcMode: "linear", keyPoints: "0;0;1;1", keyTimes: `0;${kt(a)};${kt(b)};1` }, c);
       mk("mpath", { href: "#" + id }, am);
       mk("animate", { attributeName: "opacity", dur: T + "s", repeatCount: "indefinite", values: "0;0;1;1;0;0", keyTimes: `0;${kt(a)};${kt(a + 0.05)};${kt(b)};${kt(b + 0.2)};1` }, c);

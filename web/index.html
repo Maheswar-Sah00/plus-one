@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Plus One · Cc it. It's booked.</title>
 <meta name="description" content="Plus One books your meetings from a cc. The Sprite that reads strangers' emails can see when you're free, never why.">
-<meta name="theme-color" content="#F8F6F1">
+<meta name="theme-color" content="#050505">
+<script>/* theme before first paint: saved choice, else dark */try{document.documentElement.dataset.theme=localStorage.getItem("plusone-theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script>
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
@@ -22,6 +23,7 @@
     <a class="brand" href="#top" aria-label="Plus One home"><span class="orb"></span><span>Plus One</span></a>
     <nav class="nav-r" aria-label="Links">
       <a href="#system">How it&rsquo;s built</a>
+      <button class="theme-tg" id="themeTg" type="button" aria-label="Switch between black and white theme"><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
       <a class="nav-cta" data-mailto href="#">Cc Plus One</a>
     </nav>
   </div>
@@ -243,9 +245,9 @@
     <div class="sys-scroll">
       <svg class="sysd" id="sysd" viewBox="0 0 1120 540" role="img" aria-label="Plus One system diagram: a stranger's email reaches the Desk Sprite, which hands a job to a throwaway Front desk Sprite. Every outside call goes through Fly's connector gateway, which holds the keys and refuses anything but free/busy from the Front desk.">
         <defs>
-          <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" fill="#8C8072"/></marker>
-          <marker id="ahg" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#3A8F62"/></marker>
-          <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="#F6E3DD"/></pattern>
+          <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" style="fill:var(--edge)"/></marker>
+          <marker id="ahg" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z" style="fill:var(--free)"/></marker>
+          <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" style="fill:var(--deny-bg)"/></pattern>
         </defs>
 
         <!-- edges (drawn first) -->
