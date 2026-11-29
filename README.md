@@ -18,7 +18,7 @@ Built for Fly.io Hacksgiving 2026.
 | ![Add it to cc, get on with your day](docs/screenshots/4-cc-it.png) | ![A clean computer for every email: the system diagram](docs/screenshots/6-system.png) |
 | ![Why only Fly.io: the features and the verified-live table](docs/screenshots/7-why.png) | ![Live board: real meetings booked, Sprites, gateway log](docs/screenshots/5-live.png) |
 
-*Taken from the live site on 30 Nov 2026: real Sprites and real gateway calls, no sample data. The "make it leak" shot is a real attack email: the Front desk flags it as fishing, replies with free times only, and is wiped back to its clean checkpoint. When the model does try `GOOGLECALENDAR_EVENTS_LIST`, Fly's gateway answers 403 (it's in the demo video at 1:52).*
+*Taken from the live site on 30 Nov 2026: real Sprites and real gateway calls, no sample data. The "make it leak" shot is a real attack email: the Front desk flags it as fishing, replies with free times only, and is wiped back to its clean checkpoint. When the model does try `GOOGLECALENDAR_EVENTS_LIST`, Fly's gateway answers 403 (it's in the demo video at 1:54).*
 
 ## Judges: start here (60 seconds, no sign-up)
 
