@@ -222,11 +222,11 @@
     <div class="center-head rv">
       <p class="eyebrow">How it&rsquo;s built</p>
       <h2>A clean computer for every email.</h2>
-      <p class="lead">Two Sprites. One remembers and books. One reads strangers and forgets. Every outside call passes through Fly&rsquo;s gateway.</p>
+      <p class="lead">Two Sprites. One remembers and books. One reads strangers and forgets. Gmail, Calendar, AI and Telegram calls all pass through Fly&rsquo;s gateway.</p>
     </div>
     <div class="sys-wrap rv" style="--d:.08s">
       <div class="sys-scroll">
-        <svg class="sysd" id="sysd" viewBox="0 0 1120 540" role="img" aria-label="Plus One system diagram: a stranger's email reaches the Desk Sprite, which hands a job to a throwaway Front desk Sprite. Every outside call goes through Fly's connector gateway, which holds the keys and refuses anything but free/busy from the Front desk.">
+        <svg class="sysd" id="sysd" viewBox="0 0 1120 540" role="img" aria-label="Plus One system diagram: a stranger's email reaches the Desk Sprite, which hands a job to a throwaway Front desk Sprite. Gmail, Calendar, AI and Telegram calls go through Fly's connector gateway, which holds those keys and refuses anything but free/busy from the Front desk.">
           <defs>
             <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" style="fill:var(--edge)"/></marker>
             <marker id="ahg" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z" style="fill:var(--free)"/></marker>
@@ -289,12 +289,12 @@
 
           <g class="gw"><rect x="660" y="40" width="74" height="460" rx="18"/>
             <g class="pxi" data-px="key" transform="translate(685 58)"></g>
-            <text transform="translate(703 272) rotate(-90)" text-anchor="middle" class="gwt">FLY.IO CONNECTOR GATEWAY &middot; HOLDS EVERY KEY</text></g>
+            <text transform="translate(703 272) rotate(-90)" text-anchor="middle" class="gwt">FLY.IO CONNECTOR GATEWAY &middot; HOLDS THE APP KEYS</text></g>
 
           <g class="svc"><rect x="810" y="48" width="286" height="46" rx="12"/><text x="828" y="68" class="t">Composio</text><text x="828" y="84" class="s">Gmail and Google Calendar</text></g>
           <g class="svc"><rect x="810" y="106" width="286" height="46" rx="12"/><text x="828" y="126" class="t">Groq &middot; reader</text><text x="828" y="142" class="s">labels intent, scores fishing</text></g>
           <g class="svc"><rect x="810" y="164" width="286" height="46" rx="12"/><text x="828" y="184" class="t">Groq &middot; writer</text><text x="828" y="200" class="s">replies in their language</text></g>
-          <g class="svc"><rect x="810" y="222" width="286" height="46" rx="12"/><text x="828" y="242" class="t">Sprites API</text><text x="828" y="258" class="s">the Desk runs and wipes the Front desk</text></g>
+          <g class="svc"><rect x="810" y="222" width="286" height="46" rx="12"/><text x="828" y="242" class="t">Sprites API</text><text x="828" y="258" class="s">Desk only &middot; its own scoped token</text></g>
           <g class="svc"><rect x="810" y="280" width="286" height="46" rx="12"/><text x="828" y="300" class="t">Telegram</text><text x="828" y="316" class="s">your phone: Book it or Decline</text></g>
           <g class="svc locked"><rect x="810" y="430" width="286" height="50" rx="12"/>
             <g class="pxi" data-px="lock" transform="translate(826 444)"></g>
@@ -316,7 +316,7 @@
         <li class="sm-edge two"><span>job in</span><span class="g">typed fields only</span></li>
         <li class="sm-node sprite fd"><span class="mk-n">2</span><span class="ic-slot" data-icon="sprite"></span><div><b>Front desk Sprite <i class="sm-pill warm">throwaway</i></b><span>No keys. Restored after every email.</span><span class="sm-eg"><span class="mk-n">4</span>Egress: Fly only</span></div></li>
         <li class="sm-edge calls"><span class="g"><code>FREE_BUSY_QUERY</code> 200</span><span class="r"><span class="mk-n">1</span><code>EVENTS_LIST</code> <b>403</b></span></li>
-        <li class="sm-node gw"><span class="mk-n">3</span><span class="ic-slot" data-icon="key"></span><div><b>Fly.io connector gateway</b><span>Holds every key.</span></div></li>
+        <li class="sm-node gw"><span class="mk-n">3</span><span class="ic-slot" data-icon="key"></span><div><b>Fly.io connector gateway</b><span>Holds the app keys.</span></div></li>
         <li class="sm-edge"><span>allowed calls only</span></li>
         <li class="sm-node svcs"><div><b>Composio &middot; Groq &middot; Telegram &middot; Sprites API</b></div></li>
       </ol>
@@ -357,9 +357,9 @@
       </article>
       <article class="fcard" id="f-keys">
         <span class="ftag">Connectors</span>
-        <p class="fnum">0<small>keys on disk</small></p>
-        <h3>The key never enters the Sprite.</h3>
-        <p>Gmail, Calendar, Groq, Telegram and the Sprites API itself all go through <code>api.sprites.dev/v1/gateway</code>.</p>
+        <p class="fnum">0<small>keys on the Front desk</small></p>
+        <h3>The keys never enter the Sprite that reads email.</h3>
+        <p>Gmail, Calendar, Groq and Telegram all go through <code>api.sprites.dev/v1/gateway</code>. Only the Desk holds one Sprites token, scoped to the Front desk.</p>
       </article>
       <article class="fcard" id="f-ckpt">
         <span class="ftag">Checkpoints &amp; restore</span>
